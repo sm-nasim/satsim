@@ -25,6 +25,7 @@ const uiElements = {
   lampStatusText: null,
   lampCount: null,
   distInfo: null,
+  nearestSurface: null,
   distElements: {},
   dockingTargetLabel: null,
   dockingStatus: null,
@@ -57,6 +58,7 @@ export function initializeUI() {
   uiElements.lampStatusText = document.getElementById('lamp-status-text');
   uiElements.lampCount = document.getElementById('lamp-count');
   uiElements.distInfo = document.getElementById('distance-info');
+  uiElements.nearestSurface = document.getElementById('dist-nearest');
   uiElements.dockingTargetLabel = document.getElementById('docking-target-label');
   uiElements.dockingStatus = document.getElementById('docking-status');
   uiElements.dockDistance = document.getElementById('dock-distance');
@@ -84,6 +86,8 @@ export function updateUI(params) {
     attitudeControl,
     lampManager,
     station,
+    dockingPortMesh,
+    secondSpacecraftMesh,
     satMesh,
     raycaster,
     maxDistance,
@@ -114,7 +118,7 @@ export function updateUI(params) {
   
   // Update distance information if enabled
   if (showDistanceInfo) {
-    calculateDistancesToWalls(station, satMesh, raycaster, maxDistance);
+    calculateDistancesToWalls([station, dockingPortMesh, secondSpacecraftMesh], satMesh, raycaster, maxDistance);
   }
 }
 
@@ -318,81 +322,93 @@ function updateDockingInfo(isDocked, dockingStatus) {
   uiElements.dockingAngularSpeed.textContent = dockingStatus.angularSpeed.toFixed(3);
 }
 
-// Cached raycast targets — the station mesh tree is static once loaded, so we
-// only rebuild this list when the station reference changes.
-let _cachedStation = null;
-let _cachedIntersectableObjects = [];
+// Station, docking port, and target spacecraft are static once loaded.
+let distanceRoots = [];
+let distanceTargets = [];
+let lastDistanceSample = -Infinity;
+const previousDistanceOrigin = new THREE.Vector3();
+const previousDistanceRotation = new THREE.Quaternion();
 
-/**
- * Calculates distances to walls and updates the display.
- * @param {THREE.Object3D} station - The station model
- * @param {THREE.Object3D} satMesh - The satellite mesh
- * @param {THREE.Raycaster} raycaster - The raycaster for distance calculations
- * @param {number} maxDistance - Maximum distance to check
- */
-function calculateDistancesToWalls(station, satMesh, raycaster, maxDistance) {
-  if (!station || !satMesh || !uiElements.distInfo) return;
-  
-  // Get satellite position in world space
-  const satPosition = new THREE.Vector3();
-  satMesh.getWorldPosition(satPosition);
-  
-  // Get satellite rotation in world space
-  const satRotation = new THREE.Quaternion();
-  satMesh.getWorldQuaternion(satRotation);
-  
-  // Rebuild the intersectable-objects list only when the station reference
-  // changes (e.g. after the GLB finishes loading). Traversing the full station
-  // tree every frame just to rebuild the same array is wasteful.
-  if (station !== _cachedStation) {
-    _cachedStation = station;
-    _cachedIntersectableObjects = [];
-    station.traverse((child) => {
-      if (child.isMesh) {
-        _cachedIntersectableObjects.push(child);
-      }
-    });
-  }
-  const intersectableObjects = _cachedIntersectableObjects;
-  
-  // Check distances along each axis (positive and negative)
-  const axes = [
-    { name: 'x-pos', direction: new THREE.Vector3(1, 0, 0) },
-    { name: 'x-neg', direction: new THREE.Vector3(-1, 0, 0) },
-    { name: 'y-pos', direction: new THREE.Vector3(0, 1, 0) },
-    { name: 'y-neg', direction: new THREE.Vector3(0, -1, 0) },
-    { name: 'z-pos', direction: new THREE.Vector3(0, 0, 1) },
-    { name: 'z-neg', direction: new THREE.Vector3(0, 0, -1) }
-  ];
-  
-  axes.forEach(axis => {
-    // Transform direction to world space
-    const worldDirection = axis.direction.clone().applyQuaternion(satRotation);
-    
-    // Set up raycaster
-    raycaster.set(satPosition, worldDirection);
-    raycaster.far = maxDistance;
-    
-    // Check for intersections
-    const intersects = raycaster.intersectObjects(intersectableObjects, true);
-    
-    if (intersects.length > 0) {
-      // Get the closest intersection
-      const closestIntersection = intersects[0];
-      const distance = closestIntersection.distance;
-      
-      // Update the UI
-      if (uiElements.distElements[axis.name]) {
-        uiElements.distElements[axis.name].textContent = 
-          distance < maxDistance ? distance.toFixed(2) + ' m' : '--';
-      }
-    } else {
-      // No intersection within max distance
-      if (uiElements.distElements[axis.name]) {
-        uiElements.distElements[axis.name].textContent = '--';
-      }
+const distanceAxes = [
+  ['x-pos', new THREE.Vector3(1, 0, 0)],
+  ['x-neg', new THREE.Vector3(-1, 0, 0)],
+  ['y-pos', new THREE.Vector3(0, 1, 0)],
+  ['y-neg', new THREE.Vector3(0, -1, 0)],
+  ['z-pos', new THREE.Vector3(0, 0, 1)],
+  ['z-neg', new THREE.Vector3(0, 0, -1)]
+];
+
+function nearestSurfaceDistance(origin, targets, maxDistance) {
+  let nearestSquared = maxDistance * maxDistance;
+  const closestPoint = new THREE.Vector3();
+  const triangle = new THREE.Triangle();
+
+  // A mesh's bounds give a lower limit on its distance. Scan the closest
+  // candidates first and skip meshes that cannot improve the current result.
+  const candidates = targets.map(target => ({
+    ...target,
+    boundsDistance: target.bounds.clampPoint(origin, closestPoint).distanceToSquared(origin)
+  })).sort((a, b) => a.boundsDistance - b.boundsDistance);
+
+  for (const { mesh, boundsDistance } of candidates) {
+    if (boundsDistance >= nearestSquared) break;
+    const { geometry, matrixWorld } = mesh;
+    const positions = geometry.getAttribute('position');
+    const indices = geometry.getIndex();
+    const count = indices ? indices.count : positions.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      triangle.a.fromBufferAttribute(positions, indices ? indices.getX(i) : i).applyMatrix4(matrixWorld);
+      triangle.b.fromBufferAttribute(positions, indices ? indices.getX(i + 1) : i + 1).applyMatrix4(matrixWorld);
+      triangle.c.fromBufferAttribute(positions, indices ? indices.getX(i + 2) : i + 2).applyMatrix4(matrixWorld);
+      triangle.closestPointToPoint(origin, closestPoint);
+      const distanceSquared = closestPoint.distanceToSquared(origin);
+      if (distanceSquared < nearestSquared) nearestSquared = distanceSquared;
     }
-  });
+  }
+  return Math.sqrt(nearestSquared);
+}
+
+function calculateDistancesToWalls(roots, satMesh, raycaster, maxDistance) {
+  if (!satMesh || !uiElements.nearestSurface) return;
+  const targetsChanged = roots.some((root, index) => root !== distanceRoots[index]);
+  const now = performance.now();
+  if (!targetsChanged && now - lastDistanceSample < 100) return;
+
+  const origin = satMesh.getWorldPosition(new THREE.Vector3());
+  const rotation = satMesh.getWorldQuaternion(new THREE.Quaternion());
+  if (!targetsChanged && origin.equals(previousDistanceOrigin) && rotation.equals(previousDistanceRotation)) return;
+
+  if (targetsChanged) {
+    distanceRoots = roots;
+    distanceTargets = [];
+    for (const root of roots) {
+      if (!root) continue;
+      root.updateWorldMatrix(true, true);
+      root.traverse(mesh => {
+        if (!mesh.isMesh || !mesh.geometry?.getAttribute('position')) return;
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        distanceTargets.push({
+          mesh,
+          bounds: mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
+        });
+      });
+    }
+  }
+
+  previousDistanceOrigin.copy(origin);
+  previousDistanceRotation.copy(rotation);
+  lastDistanceSample = now;
+  const nearest = nearestSurfaceDistance(origin, distanceTargets, maxDistance);
+  uiElements.nearestSurface.textContent = nearest < maxDistance ? nearest.toFixed(2) + ' m' : '--';
+
+  const meshes = distanceTargets.map(target => target.mesh);
+  const direction = new THREE.Vector3();
+  raycaster.far = maxDistance;
+  for (const [name, axis] of distanceAxes) {
+    raycaster.set(origin, direction.copy(axis).applyQuaternion(rotation));
+    const [hit] = raycaster.intersectObjects(meshes, false);
+    uiElements.distElements[name].textContent = hit ? hit.distance.toFixed(2) + ' m' : '--';
+  }
 }
 
 // Toggle paused overlay visibility

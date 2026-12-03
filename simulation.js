@@ -268,7 +268,9 @@ function initSimulation() {
   }
 
   // Static environment (space station, lights, eye chart) now lives in environmentSetup.js
-  station = loadSpaceStation(scene);
+  loadSpaceStation(scene, loadedStation => {
+    station = loadedStation;
+  });
   setupLighting(scene);
   addEyeChart(scene);
 
@@ -1244,6 +1246,8 @@ function initSimulation() {
       attitudeControl,
       lampManager,
       station,
+      dockingPortMesh: window.dockingPortMesh,
+      secondSpacecraftMesh: dockingManager.secondSpacecraftMesh,
       satMesh,
       raycaster,
       maxDistance,

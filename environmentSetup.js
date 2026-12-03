@@ -9,13 +9,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Deployed Gateway Core model. (A local 'gatewaycore.glb' can be swapped in for testing.)
 const MODEL_PATH = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Gateway/Gateway%20Core.glb';
 
-// Load the static space station into the scene. Returns the station object once
-// loaded (also added to the scene). The caller usually stores it for later use.
-export function loadSpaceStation(scene) {
+// Publish the station once its model and world transforms are ready.
+export function loadSpaceStation(scene, onLoaded) {
   const loader = new GLTFLoader();
-  let station;
   loader.load(MODEL_PATH, gltf => {
-    station = gltf.scene;
+    const station = gltf.scene;
     station.scale.set(1,1,1);
     const rot1 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI/180*-25);
     station.quaternion.multiply(rot1);
@@ -29,8 +27,9 @@ export function loadSpaceStation(scene) {
       }
     });
     scene.add(station);
+    station.updateWorldMatrix(true, true);
+    onLoaded(station);
   }, undefined, err => console.error('GLTF load error:', err));
-  return station;
 }
 
 // Add the lighting rig: low ambient, key directional light with high-quality
