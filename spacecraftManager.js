@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { createTrainingSpacecraft } from './trainingModels.js';
 
 // Configuration flag for centering the spacecraft model
 // Set to true to center the model (move its center of mass to origin)
@@ -84,14 +85,19 @@ export function loadSpacecraft(file, scene, world, rotation, centroidModel, prop
     world.removeBody(spacecraftBody);
   }
 
-  const fileName = file.name.toLowerCase();
-  const isGLB = fileName.endsWith('.glb') || fileName.endsWith('.gltf');
-  const url = URL.createObjectURL(file);
-
   // Create a group to hold the model and its bounding box
   spacecraftGroup = new THREE.Group();
   spacecraftGroup.position.set(10, 0, 0);
   scene.add(spacecraftGroup);
+
+  if (!file) {
+    processLoadedModel(createTrainingSpacecraft(), rotation, centroidModel, properties, scene, world, onLoaded);
+    return;
+  }
+
+  const fileName = file.name.toLowerCase();
+  const isGLB = fileName.endsWith('.glb') || fileName.endsWith('.gltf');
+  const url = URL.createObjectURL(file);
 
   if (isGLB) {
     const loader = new GLTFLoader();

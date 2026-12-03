@@ -60,7 +60,8 @@ export async function getConfiguration() {
 }
 
 // Helper function to get spacecraft model.
-// Returns { file, isDefault } where isDefault flags whether centroiding applies.
+// A null file selects the built-in training craft. Custom configurations with
+// no uploaded geometry retain the legacy Navion fallback.
 export async function getSpacecraftModel() {
   if (window.uploadedFiles && window.uploadedFiles.spacecraftModel) {
     console.log('Using uploaded spacecraft model - centroiding disabled');
@@ -71,6 +72,8 @@ export async function getSpacecraftModel() {
       isDefault: false
     };
   }
+
+  if (!window.uploadedFiles?.config) return { file: null, isDefault: true };
 
   // Load default model
   try {

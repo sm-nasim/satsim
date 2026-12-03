@@ -34,14 +34,24 @@
   "lamps": {
     "lamps": [
       {
-        "id": "white_z",
-        "position": { "x": 0, "y": 0, "z": 0.5 },
-        "rotation": { "x": 3.14159, "y": 0, "z": 0 },
-        "intensity": 2.0,
-        "angle": 0.7854,
-        "color": "#ffffff",
-        "distance": 30,
-        "penumbra": 0.2
+        "id": "docking_left",
+        "position": { "x": -0.18, "y": 0, "z": 0.45 },
+        "rotation": { "x": 3.14159265, "y": 0, "z": 0 },
+        "intensity": 32,
+        "angle": 0.52,
+        "color": "#fff5dc",
+        "distance": 12,
+        "penumbra": 0.45
+      },
+      {
+        "id": "docking_right",
+        "position": { "x": 0.18, "y": 0, "z": 0.45 },
+        "rotation": { "x": 3.14159265, "y": 0, "z": 0 },
+        "intensity": 32,
+        "angle": 0.52,
+        "color": "#fff5dc",
+        "distance": 12,
+        "penumbra": 0.45
       },
       {
         "id": "green_x",

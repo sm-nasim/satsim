@@ -12,15 +12,24 @@ import * as THREE from 'three';
  *
  * @param {{x:number,y:number,z:number}} pos - Thruster position (local frame).
  * @param {{x:number,y:number,z:number}} dir - Exhaust direction (local frame).
+ * @param {boolean} trainingNozzle - Use a flared nozzle with a visible rim.
  * @returns {{group: THREE.Group, material: THREE.MeshStandardMaterial, plume: THREE.Mesh, smokePuff: THREE.Mesh}}
  */
-export function createThrusterVisual(pos, dir) {
+export function createThrusterVisual(pos, dir, trainingNozzle = false) {
   const group = new THREE.Group();
-  const cone = new THREE.ConeGeometry(0.15 / 5, 0.4 / 5, 8);
+  const nozzleGeometry = trainingNozzle
+    ? new THREE.LatheGeometry([
+      [0.027, -0.037], [0.045, 0.034], [0.039, 0.037],
+      [0.019, -0.032], [0.027, -0.037]
+    ].map(([radius, height]) => new THREE.Vector2(radius, height)), 16)
+    : new THREE.ConeGeometry(0.15 / 5, 0.4 / 5, 8);
+  const idleEmissive = trainingNozzle ? 0x8a300a : 0x000000;
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xff5500, emissive: 0x000000, metalness: 0.1, roughness: 0.8
+    color: trainingNozzle ? 0xff973f : 0xff5500,
+    emissive: idleEmissive, metalness: 0.1, roughness: 0.8
   });
-  const mesh = new THREE.Mesh(cone, mat);
+  mat.userData.idleEmissive = idleEmissive;
+  const mesh = new THREE.Mesh(nozzleGeometry, mat);
   mesh.position.copy(pos);
   const q = new THREE.Quaternion();
   q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dir.x, dir.y, dir.z));

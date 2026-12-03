@@ -8,7 +8,10 @@ const uiElements = {
   positionInfo: null,
   velocityInfo: null,
   angularVelocityInfo: null,
-  attitudeInfo: null,
+  attitudeBall: null,
+  attitudeValues: {},
+  firingThrusterCount: null,
+  thrustIndicators: [],
   statusInfo: null,
   cameraModeInfo: null,
   fineControlInfo: null,
@@ -38,10 +41,15 @@ const uiElements = {
 // Initialize UI element references
 export function initializeUI() {
   uiElements.statusPanel = document.getElementById('status-panel');
-  uiElements.positionInfo = document.getElementById('position-info');
-  uiElements.velocityInfo = document.getElementById('velocity-info');
-  uiElements.angularVelocityInfo = document.getElementById('angular-velocity-info');
-  uiElements.attitudeInfo = document.getElementById('attitude-info');
+  uiElements.positionInfo = document.querySelectorAll('#position-info td');
+  uiElements.velocityInfo = document.querySelectorAll('#velocity-info td');
+  uiElements.angularVelocityInfo = document.querySelectorAll('#angular-velocity-info td');
+  uiElements.attitudeBall = document.getElementById('attitude-ball');
+  for (const angle of ['roll', 'pitch', 'yaw']) {
+    uiElements.attitudeValues[angle] = document.getElementById(`${angle}-info`);
+  }
+  uiElements.firingThrusterCount = document.getElementById('firing-thruster-count');
+  uiElements.thrustIndicators = [...document.querySelectorAll('#thrust-indicators [data-direction]')];
   uiElements.statusInfo = document.getElementById('status-info');
   uiElements.cameraModeInfo = document.getElementById('camera-mode-info');
   uiElements.fineControlInfo = document.getElementById('fine-control-info');
@@ -85,6 +93,7 @@ export function updateUI(params) {
     dryMass,
     attitudeControl,
     lampManager,
+    thrusters,
     station,
     dockingPortMesh,
     secondSpacecraftMesh,
@@ -103,6 +112,7 @@ export function updateUI(params) {
   
   // Update the unified HUD
   updateUnifiedHUD(satBody, isPaused, cameraSystem, fineControlMode, isDocked);
+  updateThrustMonitor(thrusters, isPaused);
   
   // Update fuel gauge
   updateFuelGauge(fuelMass, maxFuelMass, dryMass);
@@ -119,6 +129,29 @@ export function updateUI(params) {
   // Update distance information if enabled
   if (showDistanceInfo) {
     calculateDistancesToWalls([station, dockingPortMesh, secondSpacecraftMesh], satMesh, raycaster, maxDistance);
+  }
+}
+
+function updateThrustMonitor(thrusters = [], isPaused) {
+  let firing = 0;
+  const directions = new Set();
+  if (!isPaused) {
+    for (const thruster of thrusters) {
+      if (!thruster.active) continue;
+      firing++;
+      for (const axis of ['x', 'y', 'z']) {
+        const component = thruster.dir[axis];
+        if (Math.abs(component) > 1e-6) directions.add(`${axis}${component > 0 ? '+' : '-'}`);
+      }
+    }
+  }
+  const countText = `${firing} firing`;
+  if (uiElements.firingThrusterCount && uiElements.firingThrusterCount.textContent !== countText) {
+    uiElements.firingThrusterCount.textContent = countText;
+  }
+  for (const indicator of uiElements.thrustIndicators) {
+    const active = String(directions.has(indicator.dataset.direction));
+    if (indicator.dataset.firing !== active) indicator.dataset.firing = active;
   }
 }
 
@@ -145,37 +178,24 @@ function updateUnifiedHUD(satBody, isPaused, cameraSystem, fineControlMode, isDo
   
   const cameraModeText = cameraSystem ? cameraSystem.getCameraMode() : 'Unknown';
   const fineControlText = fineControlMode ? 'ON' : 'OFF';
-  const fineControlColor = fineControlMode ? '#ff0' : '#0f0';
+  const fineControlColor = fineControlMode ? '#ffd691' : '';
   
-  // Update position info
-  if (uiElements.positionInfo) {
-    uiElements.positionInfo.textContent = `X: ${p.x.toFixed(2)} Y: ${p.y.toFixed(2)} Z: ${p.z.toFixed(2)}`;
+  // Position and rates share the same world X/Y/Z columns.
+  ['x', 'y', 'z'].forEach((axis, index) => {
+    uiElements.positionInfo[index].textContent = p[axis].toFixed(2);
+    uiElements.velocityInfo[index].textContent = v[axis].toFixed(2);
+    uiElements.angularVelocityInfo[index].textContent = THREE.MathUtils.radToDeg(av[axis]).toFixed(2);
+  });
+  for (const [angle, value] of Object.entries(rpy)) {
+    uiElements.attitudeValues[angle].textContent = `${value.toFixed(1)}°`;
   }
-  
-  // Update velocity info
-  if (uiElements.velocityInfo) {
-    uiElements.velocityInfo.textContent = `X: ${v.x.toFixed(2)} Y: ${v.y.toFixed(2)} Z: ${v.z.toFixed(2)}`;
-  }
-  
-  // Update angular velocity info (convert physics rad/s to deg/s so the HUD
-  // matches the values reported to the student controller in state.gyro).
-  const avDeg = {
-    x: THREE.MathUtils.radToDeg(av.x),
-    y: THREE.MathUtils.radToDeg(av.y),
-    z: THREE.MathUtils.radToDeg(av.z)
-  };
-  if (uiElements.angularVelocityInfo) {
-    uiElements.angularVelocityInfo.textContent = `X: ${avDeg.x.toFixed(2)} Y: ${avDeg.y.toFixed(2)} Z: ${avDeg.z.toFixed(2)}`;
-  }
-  
-  // Update attitude info
-  if (uiElements.attitudeInfo) {
-    uiElements.attitudeInfo.textContent = `Roll: ${rpy.roll.toFixed(1)}° Pitch: ${rpy.pitch.toFixed(1)}° Yaw: ${rpy.yaw.toFixed(1)}°`;
-  }
+  uiElements.attitudeBall.style.setProperty('--attitude-roll', `${-rpy.roll}deg`);
+  uiElements.attitudeBall.style.setProperty('--attitude-pitch', `${rpy.pitch * 0.36}px`);
   
   // Update status info
   if (uiElements.statusInfo) {
     uiElements.statusInfo.textContent = isPaused ? 'PAUSED' : 'RUNNING';
+    uiElements.statusInfo.dataset.state = isPaused ? 'paused' : 'running';
   }
   
   // Update camera mode info
@@ -208,11 +228,11 @@ function updateFuelGauge(fuelMass, maxFuelMass, dryMass) {
   
   // Change fuel bar color based on fuel level
   if (fuelPercent > 50) {
-    uiElements.fuelBar.style.backgroundColor = '#0f0'; // Green
+    uiElements.fuelBar.style.backgroundColor = '#68d7bd';
   } else if (fuelPercent > 25) {
-    uiElements.fuelBar.style.backgroundColor = '#ff0'; // Yellow
+    uiElements.fuelBar.style.backgroundColor = '#ffd691';
   } else {
-    uiElements.fuelBar.style.backgroundColor = '#f00'; // Red
+    uiElements.fuelBar.style.backgroundColor = '#ff898a';
   }
 }
 
@@ -304,13 +324,8 @@ function updateDockingInfo(isDocked, dockingStatus) {
   if (!dockingStatus) return;
   
   // Update docking status text
-  if (isDocked) {
-    uiElements.dockingStatus.textContent = 'DOCKED';
-    uiElements.dockingStatus.style.color = '#0ff';
-  } else {
-    uiElements.dockingStatus.textContent = 'NOT DOCKED';
-    uiElements.dockingStatus.style.color = '#ff0';
-  }
+  uiElements.dockingStatus.textContent = isDocked ? 'DOCKED' : 'NOT DOCKED';
+  uiElements.dockingStatus.dataset.state = isDocked ? 'docked' : 'approach';
   
   // Update docking metrics
   if (uiElements.dockingTargetLabel && dockingStatus.label) {

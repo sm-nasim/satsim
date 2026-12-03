@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { createTrainingDockingPort, createTrainingTarget } from './trainingModels.js';
 
 // Speed/angle limits for a "successful" dock. Kept here because only the
 // docking logic consumes them.
@@ -76,9 +77,7 @@ export class DockingManager {
       };
       reader.readAsArrayBuffer(file);
     } else {
-      // Create default docking port if no file is provided
-      const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
-      this.createDockingPort(geometry);
+      this.registerDockingPortModel(createTrainingDockingPort());
     }
   }
 
@@ -90,38 +89,29 @@ export class DockingManager {
       roughness: 0.3
     });
     const dockingPortMesh = new THREE.Mesh(geometry, material);
+    this.registerDockingPortModel(dockingPortMesh);
+  }
+
+  registerDockingPortModel(dockingPortMesh) {
     dockingPortMesh.position.set(0, -2, 5.5);
-    dockingPortMesh.castShadow = true;
-    dockingPortMesh.receiveShadow = true;
+    dockingPortMesh.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    });
     this.scene.add(dockingPortMesh);
 
-    // --- Create a simple bounding box for collision ---
-
-    // 1. Calculate the bounding box of the loaded geometry
-    geometry.computeBoundingBox();
-    const box = new THREE.Box3().setFromBufferAttribute(geometry.attributes.position);
-
-    // 2. Get the size of the box
-    const size = new THREE.Vector3();
-    box.getSize(size);
-
-    // 3. Get the center of the geometry to calculate the offset
-    const center = new THREE.Vector3();
-    box.getCenter(center);
-
-    // 4. Calculate the offset position: desired world position + geometry center offset
-    const offsetX = 0 + center.x;  // 0 is the desired world X position
-    const offsetY = -2 + center.y; // -2 is the desired world Y position
-    const offsetZ = 5.5 + center.z; // 5.5 is the desired world Z position
-
-    // 5. Create the CANNON.Box shape using the box's half-extents
+    // Both the static body and the debug box use the rendered model's bounds.
+    const box = new THREE.Box3().setFromObject(dockingPortMesh);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
     const halfExtents = new CANNON.Vec3(size.x / 2, size.y / 2, size.z / 2);
     const boxShape = new CANNON.Box(halfExtents);
 
     // 6. Create the physics body at the offset position
     const dockingPortBody = new CANNON.Body({
       mass: 0, // static
-      position: new CANNON.Vec3(offsetX, offsetY, offsetZ)
+      position: new CANNON.Vec3(center.x, center.y, center.z)
     });
     dockingPortBody.addShape(boxShape);
     this.world.addBody(dockingPortBody);
@@ -135,14 +125,14 @@ export class DockingManager {
       wireframe: true
     });
     const dockingPortCollisionMesh = new THREE.Mesh(collisionGeometry, collisionMaterial);
-    dockingPortCollisionMesh.position.set(offsetX, offsetY, offsetZ);
+    dockingPortCollisionMesh.position.copy(center);
     dockingPortCollisionMesh.visible = false; // Initially hidden
     dockingPortCollisionMesh.castShadow = false;
     dockingPortCollisionMesh.receiveShadow = false;
     this.scene.add(dockingPortCollisionMesh);
 
     // Store references globally
-    window.dockingPortMesh = dockingPortMesh; // The green model
+    window.dockingPortMesh = dockingPortMesh;
     window.dockingPortBody = dockingPortBody; // The physics body
     window.dockingPortCollisionMesh = dockingPortCollisionMesh; // The red wireframe box
   }
@@ -151,9 +141,8 @@ export class DockingManager {
   // SECOND SPACECRAFT (STATIC TARGET)
   // ===========================================================================
   // The second spacecraft uses the SAME position/orientation file format as the
-  // primary spacecraft. The docking port is part of its model STL, so SC2's
-  // docking zone is simply its position + orientation. There is no separate
-  // second docking port upload.
+  // primary spacecraft. Uploaded STL files include their own docking hardware.
+  // The stock cargo tug has a built-in port on its local -Y face.
 
   loadSecondSpacecraft() {
     // Default placement if no file uploaded
@@ -178,55 +167,53 @@ export class DockingManager {
 
     const stlLoader = new STLLoader();
 
-    const buildBody = (geometry) => {
-      const material = new THREE.MeshStandardMaterial({ color: 0x9966ff, metalness: 0.6, roughness: 0.4 });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.copy(pos);
-      mesh.quaternion.copy(quatThree);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      this.scene.add(mesh);
-      this.secondSpacecraftMesh = mesh;
-
-      // Compute bounding box for a simple static collision box
-      geometry.computeBoundingBox();
-      const box = new THREE.Box3().setFromBufferAttribute(geometry.attributes.position);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const center = new THREE.Vector3();
-      box.getCenter(center);
-
-      const halfExtents = new CANNON.Vec3(size.x / 2, size.y / 2, size.z / 2);
-      const shape = new CANNON.Box(halfExtents);
-
-      const body = new CANNON.Body({
-        mass: 0, // STATIC
-        position: new CANNON.Vec3(pos.x + center.x, pos.y + center.y, pos.z + center.z)
-      });
-      body.quaternion.copy(quat);
-      body.addShape(shape);
-      this.world.addBody(body);
-      this.secondSpacecraftBody = body;
-
-      // Create visual bounding box wireframe (same style as primary spacecraft)
-      const bboxGeometry = new THREE.BoxGeometry(size.x, size.y, size.z);
+    const buildBody = (mesh, isTrainingTarget = false) => {
+      const collisionParts = isTrainingTarget ? mesh.children : [mesh];
+      const body = new CANNON.Body({ mass: 0, position: pos, quaternion: quat });
       const bboxMaterial = new THREE.MeshBasicMaterial({
         color: 0x00ff00,
         transparent: true,
         opacity: 0.2,
         wireframe: true
       });
-      this.secondSpacecraftBoundingBoxMesh = new THREE.Mesh(bboxGeometry, bboxMaterial);
-      this.secondSpacecraftBoundingBoxMesh.visible = false;
-      // Position the bounding box at the same offset as the mesh
-      this.secondSpacecraftBoundingBoxMesh.position.copy(pos).add(center);
-      this.scene.add(this.secondSpacecraftBoundingBoxMesh);
+      const debug = new THREE.Group();
+      // Measure the stock sections in spacecraft-local coordinates before
+      // applying the world pose. Leave the spaces around the wings open.
+      for (const part of collisionParts) {
+        const bounds = new THREE.Box3().setFromObject(part);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        body.addShape(new CANNON.Box(new CANNON.Vec3(size.x / 2, size.y / 2, size.z / 2)),
+          new CANNON.Vec3(center.x, center.y, center.z));
+        const wireframe = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), bboxMaterial);
+        wireframe.position.copy(center);
+        debug.add(wireframe);
+      }
+      this.world.addBody(body);
+      this.secondSpacecraftBody = body;
 
-      // Helpful axes
-      const axes = new THREE.AxesHelper(2);
-      axes.position.copy(pos);
-      axes.quaternion.copy(quatThree);
-      this.scene.add(axes);
+      debug.position.copy(pos);
+      debug.quaternion.copy(quatThree);
+      debug.visible = false;
+      this.scene.add(debug);
+      this.secondSpacecraftBoundingBoxMesh = debug;
+
+      mesh.position.copy(pos);
+      mesh.quaternion.copy(quatThree);
+      mesh.traverse(child => {
+        if (!child.isMesh) return;
+        child.castShadow = true;
+        child.receiveShadow = true;
+      });
+      this.scene.add(mesh);
+      this.secondSpacecraftMesh = mesh;
+
+      if (!isTrainingTarget) {
+        const axes = new THREE.AxesHelper(2);
+        axes.position.copy(pos);
+        axes.quaternion.copy(quatThree);
+        this.scene.add(axes);
+      }
 
       this.secondSpacecraftLoaded = true;
       window.secondSpacecraftBody = this.secondSpacecraftBody;
@@ -238,6 +225,12 @@ export class DockingManager {
       // as the position files) can override where SC1 must be to dock to SC2.
       let zonePos = new CANNON.Vec3(pos.x, pos.y - 2, pos.z);
       let zoneQuatThree = quatThree;
+      if (isTrainingTarget) {
+        const approachOffset = new THREE.Vector3(0, -2, 0).applyQuaternion(quatThree);
+        zonePos = new CANNON.Vec3(pos.x + approachOffset.x, pos.y + approachOffset.y, pos.z + approachOffset.z);
+        const facingPort = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+        zoneQuatThree = quatThree.clone().multiply(facingPort);
+      }
       let zoneBoxSize = dockingBoxSize;
       let zoneAngleThreshold = dockingAngleThreshold;
 
@@ -251,7 +244,7 @@ export class DockingManager {
         if (dockData.dockingAngleThreshold !== undefined) zoneAngleThreshold = dockData.dockingAngleThreshold;
         console.log("Second spacecraft docking location loaded:", dockData);
       } else {
-        console.log("No second spacecraft docking location file — defaulting to 2 meters below SC2 position");
+        console.log("Using the default docking approach for Spacecraft 2");
       }
 
       this.registerDockingZone({
@@ -265,19 +258,18 @@ export class DockingManager {
       console.log("Second spacecraft loaded at", pos);
     };
 
-    if (window.uploadedFiles && window.uploadedFiles.secondSpacecraftModel) {
+    const uploadedModel = window.uploadedFiles?.secondSpacecraftModel;
+    if (uploadedModel) {
       try {
-        const geometry = stlLoader.parse(window.uploadedFiles.secondSpacecraftModel);
-        buildBody(geometry);
-      } catch (err) {
-        console.error("Failed to parse second spacecraft STL, using fallback box:", err);
-        buildBody(new THREE.BoxGeometry(1, 1, 1));
+        const geometry = stlLoader.parse(uploadedModel);
+        const material = new THREE.MeshStandardMaterial({ color: 0x9966ff, metalness: 0.6, roughness: 0.4 });
+        buildBody(new THREE.Mesh(geometry, material));
+        return;
+      } catch (error) {
+        console.error('Failed to parse second spacecraft STL, using training cargo tug:', error);
       }
-    } else {
-      // No model uploaded — use a simple fallback box so the feature still works
-      console.log("No second spacecraft model uploaded — using fallback box");
-      buildBody(new THREE.BoxGeometry(1, 1, 1));
     }
+    buildBody(createTrainingTarget(), true);
   }
 
   // ===========================================================================

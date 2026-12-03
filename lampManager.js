@@ -7,6 +7,7 @@ export class LampManager {
     this.lamps = [];
     this.lights = [];
     this.lampHelpers = [];
+    this.lampLenses = [];
     this.lampsVisible = true;
     this.helpersVisible = false;
     this.centerOfMassOffset = {x: 0, y: 0, z: 0};
@@ -111,14 +112,25 @@ export class LampManager {
     this.lamps.push(config);
     this.lights.push(light);
     this.lampHelpers.push(helper);
+    const lens = this.spacecraftMesh.getObjectByName(`${config.id}-lens`)?.material;
+    this.lampLenses.push(lens);
+    light.visible = this.lampsVisible;
+    if (lens?.emissive) lens.emissiveIntensity = this.lampsVisible ? 1.4 : 0;
 
     return light;
   }
 
   toggleLamps() {
-    this.lampsVisible = !this.lampsVisible;
-    this.lights.forEach(light => light.visible = this.lampsVisible);
-    return this.lampsVisible;
+    return this.setLampsVisible(!this.lampsVisible);
+  }
+
+  setLampsVisible(visible) {
+    this.lampsVisible = visible;
+    this.lights.forEach(light => light.visible = visible);
+    this.lampLenses.forEach(lens => {
+      if (lens?.emissive) lens.emissiveIntensity = visible ? 1.4 : 0;
+    });
+    return visible;
   }
 
   // This is critical new method
@@ -203,5 +215,6 @@ export class LampManager {
     this.lamps = [];
     this.lights = [];
     this.lampHelpers = [];
+    this.lampLenses = [];
   }
 }

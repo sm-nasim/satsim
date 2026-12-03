@@ -62,7 +62,6 @@ window.addEventListener('startSimulation', () => {
 });
 
 function initSimulation() {
-  const DEFAULT_MODEL_PATH = 'navion.stl';
   const CONVEX_HULLS_PATH = 'convex-hulls.json';
 
   const scene = new THREE.Scene();
@@ -263,7 +262,7 @@ function initSimulation() {
       // Load the second (static) spacecraft + its docking port
       dockingManager.loadSecondSpacecraft();
 
-      main(config);
+      main(config, !modelFile);
     });
   }
 
@@ -288,7 +287,7 @@ function initSimulation() {
   window.createThrusterVisual = createThrusterVisual;
 
   function getThrusterBaseEmissive(thruster) {
-    return thruster?.active ? 0xff5500 : 0x000000;
+    return thruster?.active ? 0xff5500 : (thruster?.material?.userData.idleEmissive ?? 0x000000);
   }
 
   function setThrusterEmissive(thruster, color) {
@@ -803,8 +802,7 @@ function initSimulation() {
     }
     
     if (lampManager) {
-      lampManager.lampsVisible = true;
-      lampManager.lights.forEach(light => light.visible = true);
+      lampManager.setLampsVisible(true);
       updateUIText('lamp-status-text', 'ON');
       lampManager.helpersVisible = false;
       lampManager.lampHelpers.forEach(helper => helper.visible = false);
@@ -831,7 +829,7 @@ function initSimulation() {
     missionClock.reset();
   }
 
-  async function main(config) {
+  async function main(config, trainingCraft) {
     initializeUI();
     screenInfo = new ScreenInfo({ onDistanceChange: visible => {
       showDistanceInfo = visible;
@@ -920,7 +918,8 @@ function initSimulation() {
       const centerOfMassOffset = satBody.centerOfMassOffset || {x: 0, y: 0, z: 0};
       
       // Initialize all systems with the combined configuration
-      thrusters = await initializeThrustersWithConfig(config.thrusters, CANNON, satMesh, keyToThrusterIndices, createThrusterVisual, centerOfMassOffset);
+      const createNozzle = (position, direction) => createThrusterVisual(position, direction, trainingCraft);
+      thrusters = await initializeThrustersWithConfig(config.thrusters, CANNON, satMesh, keyToThrusterIndices, createNozzle, centerOfMassOffset);
       window.thrusters = thrusters;
       initializeThrusterMenu();
       initializeControllerMenu();
@@ -937,11 +936,6 @@ function initSimulation() {
       // Load camera configuration
       camSys.loadCamerasWithConfig(config.cameras);
       multiView = new MultiView(renderer, scene, camSys);
-      
-      // NEW: Add the docking port collision mesh to the hull system
-      if (window.dockingPortBody && window.dockingPortCollisionMesh) {
-        addExternalHull(window.dockingPortBody, window.dockingPortCollisionMesh);
-      }
       
       if (attitudeControl.loaded) console.log('Attitude control system loaded');
       else console.log('No attitude control systems loaded, using thrusters only');
@@ -1245,6 +1239,7 @@ function initSimulation() {
       dryMass: fuelStatus.dryMass,
       attitudeControl,
       lampManager,
+      thrusters,
       station,
       dockingPortMesh: window.dockingPortMesh,
       secondSpacecraftMesh: dockingManager.secondSpacecraftMesh,
