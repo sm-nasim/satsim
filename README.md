@@ -20,6 +20,7 @@ SatSim provides a 3D environment for practicing spacecraft maneuvers and explori
 - **Attitude control:** switch between thrusters, reaction wheels, and control moment gyroscopes (CMGs).
 - **Custom spacecraft:** configure models, mass properties, thrusters, cameras, and lights in the editor.
 - **Docking practice:** maneuver toward a docking structure or a configured static target spacecraft.
+- **Vehicle inspection:** fly around Dream Chaser near Gateway. SatSim’s model uses a mesh by HappyEnte and an [Orbiter adaptation by francisdrake](https://www.orbiter-forum.com/resources/tenacity-dream-chaser.5532/).
 - **Flight feedback:** monitor position, velocity, attitude, fuel, and docking status.
 - **Collision visualization:** compare the visual collision bounds with the actual physics box.
 - **Custom keyboard controls:** remap movement keys and import or export your bindings.

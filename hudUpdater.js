@@ -95,6 +95,7 @@ export function updateUI(params) {
     lampManager,
     thrusters,
     station,
+    inspectionVehicle,
     dockingPortMesh,
     secondSpacecraftMesh,
     satMesh,
@@ -128,7 +129,7 @@ export function updateUI(params) {
   
   // Update distance information if enabled
   if (showDistanceInfo) {
-    calculateDistancesToWalls([station, dockingPortMesh, secondSpacecraftMesh], satMesh, raycaster, maxDistance);
+    calculateDistancesToWalls([station, inspectionVehicle, dockingPortMesh, secondSpacecraftMesh], satMesh, raycaster, maxDistance);
   }
 }
 

@@ -30,6 +30,7 @@ import { createThrusterVisual, setThrusterEffectActive, updateThrusterEffects } 
 // Extracted modules
 import { getConfiguration, getSpacecraftModel } from './configLoader.js';
 import { loadSpaceStation, setupLighting, addEyeChart } from './environmentSetup.js';
+import { addInspectionVehicle } from './inspectionVehicle.js';
 import { DockingManager } from './dockingManager.js';
 import { MissionClock } from './missionClock.js';
 import { SoundManager } from './soundManager.js';
@@ -96,6 +97,10 @@ function initSimulation() {
   let studentController;
   let lampManager;
   let station;
+  let inspectionVehicle;
+  addInspectionVehicle(scene, world).then(vehicle => {
+    inspectionVehicle = vehicle;
+  });
   let dockingManager;
   let missionClock;
   let soundManager;
@@ -1241,6 +1246,7 @@ function initSimulation() {
       lampManager,
       thrusters,
       station,
+      inspectionVehicle,
       dockingPortMesh: window.dockingPortMesh,
       secondSpacecraftMesh: dockingManager.secondSpacecraftMesh,
       satMesh,
