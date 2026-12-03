@@ -134,8 +134,46 @@
     }
     
     /* Simulation UI Styles */
-    #status-panel { position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,0.7); color: #0f0; padding: 10px; border-radius: 5px; font-size: 12px; width: 400px; }
-    #controls { position: absolute; bottom: 10px; left: 10px; background: rgba(0,0,0,0.7); color: #fff; padding: 10px; border-radius: 5px; font-size: 12px; }
+    .screen-info-hidden { display: none !important; }
+    #left-info-panels { position: absolute; top: 52px; left: 10px; bottom: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: min(390px, calc(100vw - 20px)); pointer-events: none; }
+    #right-bottom-panels { position: absolute; right: 10px; bottom: 10px; pointer-events: none; }
+    .hud-card {
+      box-sizing: border-box; padding: 8px 10px; border: 1px solid #52717e; border-radius: 6px;
+      background: rgba(12, 22, 30, 0.93); color: #eef7fa; font-size: 12px;
+    }
+    #docking-info-section { position: relative; z-index: 145; width: min(280px, 100%); flex-shrink: 0; }
+    .hud-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .docking-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hud-badge { color: #9ce3ec; background: #203a45; border-radius: 4px; padding: 3px 6px; white-space: nowrap; }
+    .hud-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 7px 0 0; }
+    .hud-summary + .hud-metrics { padding-top: 7px; border-top: 1px solid #38505d; }
+    .hud-metrics dt, .hud-unit { color: #b6cbd5; font-size: 11px; font-weight: normal; }
+    .hud-metrics dd { margin: 2px 0 0; font-size: 13px; font-weight: bold; font-variant-numeric: tabular-nums; }
+    .hud-three-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hud-settings { display: grid; gap: 5px; margin-top: 8px; color: #b6cbd5; }
+    .hud-settings input[type="range"] { display: block; width: 100%; margin: 2px 0 0; }
+    @media (max-width: 1120px) {
+      #simulation-container #clock-display { top: 52px; font-size: 28px; padding: 4px 10px; letter-spacing: 2px; min-width: 0; }
+      #left-info-panels { top: 96px; }
+      #simulation-container #thruster-menu { top: 52px; width: auto; max-width: calc((100vw - 200px) / 2); }
+      #simulation-container #hull-info { top: 96px; }
+    }
+    #view-tools { position: fixed; top: 10px; left: 10px; z-index: 1001; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100vw - 20px); }
+    #view-tools button { background: #17242d; color: #e5f3f5; border: 1px solid #52717e; border-radius: 4px; padding: 6px 10px; cursor: pointer; font: 12px monospace; }
+    #view-tools button:hover { background: #29414f; }
+    #view-tools button[aria-pressed="true"] { border-color: #0f0; color: #0f0; }
+    #view-tools #add-camera-view { margin: 0; }
+    #screen-info-settings { position: fixed; top: 50px; left: 10px; z-index: 1002; width: min(280px, calc(100vw - 20px)); box-sizing: border-box; background: rgba(12, 22, 30, 0.97); color: #eee; border: 1px solid #52717e; border-radius: 5px; padding: 12px; font: 12px monospace; box-shadow: 0 6px 24px #0008; }
+    #screen-info-settings:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
+    #screen-info-settings label { display: flex; align-items: center; gap: 8px; padding: 5px 0; cursor: pointer; }
+
+    #status-panel { width: 100%; flex-shrink: 0; pointer-events: auto; }
+    #controls { width: 100%; margin-top: auto; flex-shrink: 0; line-height: 1.45; pointer-events: auto; }
+    .hud-details { margin-top: 6px; }
+    .hud-details summary { color: #9ce3ec; cursor: pointer; }
+    .flight-readouts { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+    .flight-readouts > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: baseline; gap: 4px; }
+    .flight-readouts dd { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
     #customize-controls-button { margin-top: 7px; padding: 4px 8px; background: #222; color: #0f0; border: 1px solid #555; border-radius: 3px; cursor: pointer; }
     #customize-controls-button:hover { background: #333; }
     #controls-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1100; }
@@ -148,20 +186,20 @@
     .controls-binding-row button.listening { color: #ff0; border-color: #ff0; }
     #controls-binding-message { min-height: 28px; margin: 8px 0; color: #aaa; font-size: 11px; }
     #controls-binding-message.warning { color: #f66; }
-    #hull-info { position: absolute; right: 10px; top: 10px; background: rgba(0,0,0,0.7); color: #0f0; padding: 10px; border-radius: 5px; font-size: 12px; width: 200px; }
-    #distance-info { position: absolute; left: 10px; top: 520px; background: rgba(0,0,0,0.7); color: #0ff; padding: 10px; border-radius: 5px; font-size: 12px; width: 260px; display: none; }
-    #controller-panel { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,0.78); color: #0f0; padding: 10px; border-radius: 5px; font-size: 12px; width: 430px; max-height: 72vh; z-index: 120; }
+    #hull-info { position: absolute; right: 10px; top: 60px; width: min(220px, 44vw); }
+    #distance-info { width: min(280px, 100%); display: none; flex-shrink: 0; }
+    #controller-panel { position: relative; pointer-events: auto; width: min(450px, calc(100vw - 20px)); max-height: 72vh; overflow-y: auto; z-index: 120; }
     #controller-code { width: 100%; height: 260px; box-sizing: border-box; background: #050505; color: #0f0; border: 1px solid #333; font-family: monospace; font-size: 11px; resize: vertical; }
     #controller-output { width: 100%; height: 110px; box-sizing: border-box; background: #050505; color: #0ff; border: 1px solid #333; font-family: monospace; font-size: 11px; resize: vertical; margin-top: 6px; }
     #controller-input { width: 100%; box-sizing: border-box; background: #111; color: #fff; border: 1px solid #333; font-family: monospace; font-size: 11px; margin-top: 4px; }
     .controller-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
     .controller-row button { padding: 3px 8px; background: #222; color: #eee; border: 1px solid #555; cursor: pointer; }
     .controller-row button:hover { background: #333; }
-    #thruster-menu { position: absolute; right: 10px; top: 10px; background: rgba(0,0,0,0.78); color: #eee; padding: 8px; border-radius: 5px; font-size: 12px; width: 230px; max-height: 45vh; z-index: 130; }
-    .thruster-menu-header { display: flex; justify-content: space-between; align-items: center; color: #0f0; font-weight: bold; cursor: pointer; user-select: none; }
+    #thruster-menu { position: absolute; right: 10px; top: 10px; width: 230px; max-height: 45vh; z-index: 130; }
+    .thruster-menu-header { display: flex; justify-content: space-between; align-items: center; color: #eef7fa; font-weight: bold; cursor: pointer; user-select: none; }
      #thruster-menu-toggle { background: #222; color: #0f0; border: 1px solid #555; cursor: pointer; width: 24px; height: 22px; line-height: 18px; padding: 0; }
      #thruster-menu-body { margin-top: 8px; max-height: calc(45vh - 42px); overflow-y: auto; }
-     .controller-menu-header { display: flex; justify-content: space-between; align-items: center; color: #0f0; font-weight: bold; cursor: pointer; user-select: none; padding-bottom: 6px; }
+     .controller-menu-header { display: flex; justify-content: space-between; align-items: center; color: #eef7fa; font-weight: bold; cursor: pointer; user-select: none; padding-bottom: 6px; }
      #controller-menu-toggle { background: #222; color: #0f0; border: 1px solid #555; cursor: pointer; width: 24px; height: 22px; line-height: 18px; padding: 0; }
      #controller-menu-body { margin-top: 8px; }
     .thruster-menu-row { display: flex; align-items: center; gap: 6px; padding: 3px 2px; border-radius: 3px; }
@@ -170,11 +208,11 @@
     .thruster-menu-row input { margin: 0; }
     .thruster-menu-row label { flex: 1; cursor: pointer; }
     .thruster-menu-note { color: #aaa; font-size: 10px; margin-top: 6px; }
-    .fuel-bar-container { width: 100%; height: 20px; background-color: #333; border-radius: 5px; margin-top: 5px; }
+    .fuel-bar-container { width: 100%; height: 8px; background-color: #333; border-radius: 5px; margin-top: 5px; }
     .fuel-bar { height: 100%; background-color: #0f0; border-radius: 5px; transition: width 0.3s; }
     .momentum-bar-container { width: 100%; height: 12px; background-color: #333; border-radius: 3px; margin-top: 2px; }
     .momentum-bar { height: 100%; background-color: #0f0; border-radius: 3px; transition: width 0.3s, background-color 0.3s; }
-    .status-section { margin-bottom: 10px; }
+    .status-section + .status-section { border-top: 1px solid #38505d; margin-top: 8px; padding-top: 8px; }
     
     /* 8-Segment Clock Styles */
     #clock-display {
@@ -345,93 +383,93 @@
   <!-- Paused Overlay -->
   <div id="paused-overlay">
     <div id="paused-text">PAUSED</div>
-    <div id="paused-instructions">Press "`+P" to unpause</div>
+    <div id="paused-instructions">Hold <kbd>Backtick</kbd> (<kbd>`</kbd>) and press <kbd>P</kbd> to resume</div>
   </div>
 
   <!-- Simulation UI (Initially Hidden) -->
   <div id="simulation-container" style="display: none;">
     <div id="clock-display">0:00:00</div>
-    <div id="status-panel">
-      <div class="status-section">
-        <div>Position: <span id="position-info">X: 0.00 Y: 0.00 Z: 0.00</span> m</div>
-        <div>Velocity: <span id="velocity-info">X: 0.00 Y: 0.00 Z: 0.00</span> m/s</div>
-        <div>Angular Velocity: <span id="angular-velocity-info">X: 0.00 Y: 0.00 Z: 0.00</span> °/s</div>
-        <div>Attitude (RPY): <span id="attitude-info">Roll: 0.0° Pitch: 0.0° Yaw: 0.0°</span></div>
-        <div>Status: <span id="status-info">RUNNING</span></div>
-        <div>Camera Mode: <span id="camera-mode-info">Unknown</span></div>
-        <div>Fine Control: <span id="fine-control-info">OFF</span></div>
-        <div style="margin-top: 5px;">
-          <input type="checkbox" id="timed-firing-toggle">
-          <label for="timed-firing-toggle">Timed Firing</label>
+    <div id="left-info-panels">
+      <section id="docking-info-section" class="hud-card" aria-label="Docking information">
+        <div class="hud-summary">
+          <div class="docking-target">Target <strong id="docking-target-label">Station</strong></div>
+          <strong id="docking-status" class="hud-badge">DOCKED</strong>
         </div>
-        <div style="margin-top: 5px;">
-          <label for="firing-duration-slider">Duration: <span id="firing-duration-value">1.00</span>s</label><br>
-          <input type="range" id="firing-duration-slider" min="0" max="100" step="0.1" value="0" style="width: 100%;">
-        </div>
-        <div style="margin-top: 5px; border-top: 1px solid #333; padding-top: 5px;">
-          <label for="torque-slider">Torque Strength: <span id="torque-value">50</span>%</label><br>
-          <input type="range" id="torque-slider" min="1" max="100" step="1" value="50" style="width: 100%;">
-        </div>
+        <dl class="hud-metrics">
+          <div><dt>Distance to dock</dt><dd><span id="dock-distance">--</span> <span class="hud-unit">m</span></dd></div>
+          <div><dt>Angular difference</dt><dd><span id="angular-diff">--</span><span class="hud-unit">°</span></dd></div>
+          <div><dt>Speed</dt><dd><span id="docking-speed">--</span> <span class="hud-unit">m/s</span></dd></div>
+          <div><dt>Angular speed</dt><dd><span id="docking-angular-speed">--</span> <span class="hud-unit">°/s</span></dd></div>
+        </dl>
+      </section>
+      <div id="status-panel" class="hud-card">
+        <section class="status-section" id="flight-info-section">
+          <div class="hud-summary"><strong>Flight data</strong><strong id="status-info" class="hud-badge">RUNNING</strong></div>
+          <dl class="hud-metrics flight-readouts">
+            <div><dt>Position <span class="hud-unit">(m)</span></dt><dd id="position-info">--</dd></div>
+            <div><dt>Velocity <span class="hud-unit">(m/s)</span></dt><dd id="velocity-info">--</dd></div>
+            <div><dt>Angular velocity <span class="hud-unit">(°/s)</span></dt><dd id="angular-velocity-info">--</dd></div>
+            <div><dt>Attitude</dt><dd id="attitude-info">--</dd></div>
+            <div><dt>Camera mode</dt><dd id="camera-mode-info">Unknown</dd></div>
+            <div><dt>Fine control</dt><dd id="fine-control-info">OFF</dd></div>
+          </dl>
+          <details class="hud-details">
+            <summary>Flight settings</summary>
+            <div class="hud-settings">
+              <label><input type="checkbox" id="timed-firing-toggle"> Timed firing</label>
+              <label for="firing-duration-slider">Duration <span id="firing-duration-value">1.00</span> s
+                <input type="range" id="firing-duration-slider" min="0" max="100" step="0.1" value="0">
+              </label>
+              <label for="torque-slider">Torque strength <span id="torque-value">50</span>%
+                <input type="range" id="torque-slider" min="1" max="100" step="1" value="50">
+              </label>
+            </div>
+          </details>
+        </section>
+        <section class="status-section" id="fuel-info-section">
+          <div class="hud-summary"><strong>Fuel &amp; mass</strong><strong class="hud-badge"><span id="fuel-percent">100</span>%</strong></div>
+          <div class="fuel-bar-container"><div id="fuel-bar" class="fuel-bar" style="width: 100%"></div></div>
+          <dl class="hud-metrics hud-three-columns">
+            <div><dt>Dry mass</dt><dd><span id="dry-mass">0</span> <span class="hud-unit">kg</span></dd></div>
+            <div><dt>Fuel mass</dt><dd><span id="fuel-mass">0</span> <span class="hud-unit">kg</span></dd></div>
+            <div><dt>Total mass</dt><dd><span id="total-mass">0</span> <span class="hud-unit">kg</span></dd></div>
+          </dl>
+        </section>
+        <section class="status-section" id="attitude-info-section">
+          <div class="hud-summary"><strong>Attitude control</strong><strong id="control-mode" class="hud-badge">Thrusters</strong></div>
+          <div id="reaction-wheel-status" class="hud-settings" style="display: none;">
+            <div>Reaction wheels</div><div id="rw-list"></div>
+          </div>
+          <div id="cmg-status" class="hud-settings" style="display: none;">
+            <div>CMGs</div><div id="cmg-list"></div>
+          </div>
+        </section>
+        <section class="status-section" id="lights-info-section">
+          <div class="hud-summary"><strong>Lights</strong><strong id="lamp-status-text" class="hud-badge">OFF</strong></div>
+          <dl class="hud-metrics"><div><dt>Lamps</dt><dd id="lamp-count">0</dd></div></dl>
+        </section>
       </div>
-      
-      <div class="status-section">
-        <div>Fuel: <span id="fuel-percent">100</span>%</div>
-        <div class="fuel-bar-container">
-          <div id="fuel-bar" class="fuel-bar" style="width: 100%"></div>
-        </div>
-        <div style="margin-top: 5px; font-size: 10px;">
-          <span>Dry Mass: <span id="dry-mass">0</span> kg</span> | 
-          <span>Fuel Mass: <span id="fuel-mass">0</span> kg</span> | 
-          <span>Total Mass: <span id="total-mass">0</span> kg</span>
-        </div>
+      <section id="distance-info" class="hud-card">
+        <div class="hud-summary"><strong>Distance to nearest wall</strong></div>
+        <dl class="hud-metrics hud-three-columns">
+          <div><dt>X+</dt><dd id="dist-x-pos">--</dd></div><div><dt>X−</dt><dd id="dist-x-neg">--</dd></div>
+          <div><dt>Y+</dt><dd id="dist-y-pos">--</dd></div><div><dt>Y−</dt><dd id="dist-y-neg">--</dd></div>
+          <div><dt>Z+</dt><dd id="dist-z-pos">--</dd></div><div><dt>Z−</dt><dd id="dist-z-neg">--</dd></div>
+        </dl>
+      </section>
+      <div id="controls" class="hud-card">
+        <details class="hud-details">
+          <summary>Keyboard shortcuts</summary>
+          <strong>Translation:</strong> <span id="translation-controls-text">Loading controls...</span><br>
+          <strong>Rotation:</strong> <span id="rotation-controls-text">Loading controls...</span><br>
+          <strong>Attitude Control:</strong> T: Toggle Control Mode(RCS/RW/CMG)<br>
+          <strong>Lights and Camera:</strong> V: Toggle Lights | C: Switch Camera<br>
+          <strong>State:</strong> `+R: Reset | `+P: Pause/Unpause | `+Z: Cycle docking info target | Space: Stop Movement and Rotation<br>
+          <strong>Fine Control:</strong> Caps Lock: Single-frame & timed thruster pulses<br>
+        </details>
+        <button id="customize-controls-button" type="button">Customize Controls</button>
+        <button id="export-position-button" class="menu-button" style="padding: 4px 8px; font-size: 11px;">Export Position &amp; Orientation</button>
       </div>
-      
-      <div class="status-section">
-        <div>Attitude Control: <span id="control-mode">Thrusters</span></div>
-        <div id="reaction-wheel-status" style="display: none; margin-top: 5px;">
-          <div style="font-size: 10px;">Reaction Wheels:</div>
-          <div id="rw-list"></div>
-        </div>
-        <div id="cmg-status" style="display: none; margin-top: 5px;">
-          <div style="font-size: 10px;">CMGs:</div>
-          <div id="cmg-list"></div>
-        </div>
-      </div>
-      
-      <div class="status-section">
-        <div>Lights: <span id="lamp-status-text">OFF</span></div>
-        <div style="margin-top: 5px; font-size: 10px;">
-          <span>Lamps: <span id="lamp-count">0</span></span>
-        </div>
-      </div>
-      
-      <div class="status-section">
-        <button id="export-position-button" class="menu-button" style="width: 100%; padding: 5px; font-size: 11px;">Export Current Position & Orientation</button>
-      </div>
-      
-      <div class="status-section">
-        <div>Displayed Docking Info: <span id="docking-target-label" style="color: #ff0;">Station</span></div>
-        <div>Docking Status: <span id="docking-status" style="color: #0ff;">DOCKED</span></div>
-        <div>Distance to Dock: <span id="dock-distance">--</span> m</div>
-        <div>Angular Difference: <span id="angular-diff">--</span>°</div>
-        <div>Speed: <span id="docking-speed">--</span> m/s</div>
-        <div>Angular Speed: <span id="docking-angular-speed">--</span>°/s</div>
-      </div>
-    </div>
-    <div id="distance-info">
-      <div>Distance to Nearest Wall:</div>
-      <div style="margin-top: 5px;">X+: <span id="dist-x-pos">--</span> | X-: <span id="dist-x-neg">--</span></div>
-      <div>Y+: <span id="dist-y-pos">--</span> | Y-: <span id="dist-y-neg">--</span></div>
-      <div>Z+: <span id="dist-z-pos">--</span> | Z-: <span id="dist-z-neg">--</span></div>
-    </div>
-    <div id="controls">
-      <strong>Translation:</strong> <span id="translation-controls-text">Loading controls...</span><br>
-      <strong>Rotation:</strong> <span id="rotation-controls-text">Loading controls...</span><br>
-      <strong>Attitude Control:</strong> T: Toggle Control Mode(RCS/RW/CMG)<br>
-      <strong>Lights and Camera:</strong> V: Toggle Lights | C: Switch Camera<br>
-      <strong>State:</strong> `+R: Reset | `+P: Pause/Unpause | `+Z: Cycle docking info target | Space: Stop Movement and Rotation<br>
-      <strong>Fine Control:</strong> Caps Lock: Single-frame & timed thruster pulses<br>
-      <button id="customize-controls-button" type="button">Customize Controls</button>
     </div>
     <div id="controls-backdrop"></div>
     <div id="controls-panel" role="dialog" aria-modal="true" aria-label="Customize Controls">
@@ -448,11 +486,12 @@
         <input id="import-controls-file" type="file" accept=".json,application/json" hidden>
       </div>
     </div>
-    <div id="hull-info">
-      <div id="hull-status">Loading Navion...</div>
+    <div id="hull-info" class="hud-card">
+      <div class="hud-summary"><strong>Collision status</strong></div>
+      <div id="hull-status" class="hud-settings">Loading Navion...</div>
       <div id="hull-count">Hull Count: 0</div>
     </div>
-    <div id="thruster-menu">
+    <div id="thruster-menu" class="hud-card">
       <div class="thruster-menu-header" id="thruster-menu-header">
         <span>Thrusters</span>
         <button id="thruster-menu-toggle" type="button" aria-label="Expand thruster menu">+</button>
@@ -462,32 +501,34 @@
         <div class="thruster-menu-note">Unchecked thrusters will not fire.</div>
       </div>
     </div>
-    <div id="controller-panel">
-      <div class="controller-menu-header" id="controller-menu-header">
-        <span>Autopilot Controller</span>
-        <button id="controller-menu-toggle" type="button" aria-label="Expand controller menu">+</button>
-      </div>
-      <div id="controller-menu-body" style="display: none;">
-        <div class="controller-row">
-          <button id="controller-apply">Apply Code</button>
-          <button id="controller-clear-output">Clear Output</button>
-          <label><input type="checkbox" id="controller-enabled"> Enabled</label>
-          <span>Status: <span id="controller-status" style="color:#f66;">OFF</span></span>
+    <div id="right-bottom-panels">
+      <div id="controller-panel" class="hud-card">
+        <div class="controller-menu-header" id="controller-menu-header">
+          <span>Autopilot Controller</span>
+          <button id="controller-menu-toggle" type="button" aria-label="Expand controller menu">+</button>
         </div>
-        <div class="controller-row">
-          <button id="controller-export">Export Program</button>
-          <button id="controller-load">Load Program</button>
-          <input type="file" id="controller-load-file" accept=".js,.txt" style="display: none;">
-        </div>
-        <div id="controller-drop-zone" style="display: none; border: 2px dashed #0f0; border-radius: 5px; padding: 10px; margin: 5px 0; text-align: center; color: #0f0; font-size: 12px; background: rgba(0, 255, 0, 0.1);">
-          Drop a program file here to load
-        </div>
-        <textarea id="controller-code" spellcheck="false"></textarea>
-        <label for="controller-input" style="display:block; margin-top:6px; color:#0ff;">Input text available as inputs.text:</label>
-        <input id="controller-input" type="text" value="hello spacecraft">
-        <textarea id="controller-output" readonly spellcheck="false"></textarea>
-        <div style="color:#aaa; font-size:10px; margin-top:4px;">
-          Cooperative mode: manual <span id="controller-cooperative-controls">configured controls</span> input and controller output are applied together.
+        <div id="controller-menu-body" style="display: none;">
+          <div class="controller-row">
+            <button id="controller-apply">Apply Code</button>
+            <button id="controller-clear-output">Clear Output</button>
+            <label><input type="checkbox" id="controller-enabled"> Enabled</label>
+            <span>Status: <span id="controller-status" style="color:#f66;">OFF</span></span>
+          </div>
+          <div class="controller-row">
+            <button id="controller-export">Export Program</button>
+            <button id="controller-load">Load Program</button>
+            <input type="file" id="controller-load-file" accept=".js,.txt" style="display: none;">
+          </div>
+          <div id="controller-drop-zone" style="display: none; border: 2px dashed #0f0; border-radius: 5px; padding: 10px; margin: 5px 0; text-align: center; color: #0f0; font-size: 12px; background: rgba(0, 255, 0, 0.1);">
+            Drop a program file here to load
+          </div>
+          <textarea id="controller-code" spellcheck="false"></textarea>
+          <label for="controller-input" style="display:block; margin-top:6px; color:#0ff;">Input text available as inputs.text:</label>
+          <input id="controller-input" type="text" value="hello spacecraft">
+          <textarea id="controller-output" readonly spellcheck="false"></textarea>
+          <div style="color:#aaa; font-size:10px; margin-top:4px;">
+            Cooperative mode: manual <span id="controller-cooperative-controls">configured controls</span> input and controller output are applied together.
+          </div>
         </div>
       </div>
     </div>

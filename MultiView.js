@@ -20,7 +20,7 @@ export class MultiView {
     this.addButton.id = 'add-camera-view';
     this.addButton.textContent = 'Add Camera View';
     this.addButton.addEventListener('click', () => { this.addView(); this.addButton.blur(); });
-    document.getElementById('controls').appendChild(this.addButton);
+    (document.getElementById('view-tools') || document.getElementById('controls')).appendChild(this.addButton);
     // Selecting a camera must not activate spacecraft keyboard shortcuts.
     this.container.addEventListener('keydown', event => {
       if (event.target.closest('select, button, [role=button]')) event.stopPropagation();

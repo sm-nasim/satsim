@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { CameraSystem } from './CameraSystem.js';
 import { MultiView } from './MultiView.js';
+import { ScreenInfo } from './ScreenInfo.js';
 import initializeThrusters, { initializeThrustersWithConfig } from './thrusterSetup.js';
 import { 
   initializeUI,
@@ -91,6 +92,7 @@ function initSimulation() {
   let satMesh;
   let camSys;
   let multiView;
+  let screenInfo;
   let attitudeControl;
   let studentController;
   let lampManager;
@@ -708,6 +710,7 @@ function initSimulation() {
     if (backtickPressed && k === 'x') {
       showDistanceInfo = !showDistanceInfo;
       toggleUIVisibility('distance-info', showDistanceInfo);
+      screenInfo?.setEnabled('distance-info', showDistanceInfo);
     }
     if (backtickPressed && k === 'b') {
       dockingManager.toggleDockingBoxes();
@@ -828,6 +831,10 @@ function initSimulation() {
 
   async function main(config) {
     initializeUI();
+    screenInfo = new ScreenInfo({ onDistanceChange: visible => {
+      showDistanceInfo = visible;
+      toggleUIVisibility('distance-info', visible);
+    } });
     
     // Set up event listeners for timed firing controls and torque slider
     const timedFiringToggle = document.getElementById('timed-firing-toggle');
