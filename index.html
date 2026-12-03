@@ -6,6 +6,20 @@
   <style>
     body { margin: 0; overflow: hidden; font-family: monospace; }
     
+    #add-camera-view { margin: 7px 0 0 8px; padding: 4px 8px; background: #222; color: #0f0; border: 1px solid #555; border-radius: 3px; cursor: pointer; }
+    #add-camera-view:disabled { opacity: 0.5; cursor: default; }
+    #extra-camera-views { position: fixed; inset: 0; z-index: 140; pointer-events: none; }
+    .extra-camera-panel { position: absolute; width: min(380px, calc(100vw - 16px)); border: 1px solid #668888; border-radius: 5px; overflow: hidden; pointer-events: auto; box-shadow: 0 4px 16px #0008; }
+    .extra-camera-header { display: flex; align-items: center; gap: 6px; padding: 5px; background: #111e27; cursor: grab; touch-action: none; user-select: none; }
+    .extra-camera-header.dragging { cursor: grabbing; }
+    .extra-camera-grip { color: #b6d9e5; padding: 0 3px; font-size: 18px; cursor: grab; }
+    .extra-camera-header select { flex: 1; min-width: 0; background: #192b37; color: #fff; border: 1px solid #567; padding: 3px; cursor: pointer; }
+    .extra-camera-header button { background: transparent; border: 0; color: #fff; font-size: 20px; cursor: pointer; padding: 0 6px; }
+    .extra-camera-surface { height: clamp(100px, 24vh, 240px); touch-action: none; }
+    .extra-camera-zoom { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px; background: #111e27; color: #fff; font-size: 12px; }
+    .extra-camera-zoom button { padding: 2px 9px; background: #192b37; color: #fff; border: 1px solid #567; border-radius: 3px; cursor: pointer; }
+    .extra-camera-zoom output { min-width: 44px; text-align: center; }
+
     /* File Upload Menu Styles */
     #file-upload-menu {
       position: fixed;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { CameraSystem } from './CameraSystem.js';
+import { MultiView } from './MultiView.js';
 import initializeThrusters, { initializeThrustersWithConfig } from './thrusterSetup.js';
 import { 
   initializeUI,
@@ -89,6 +90,7 @@ function initSimulation() {
   let satBody;
   let satMesh;
   let camSys;
+  let multiView;
   let attitudeControl;
   let studentController;
   let lampManager;
@@ -925,6 +927,7 @@ function initSimulation() {
       
       // Load camera configuration
       camSys.loadCamerasWithConfig(config.cameras);
+      multiView = new MultiView(renderer, scene, camSys);
       
       // NEW: Add the docking port collision mesh to the hull system
       if (window.dockingPortBody && window.dockingPortCollisionMesh) {
@@ -1254,6 +1257,7 @@ function initSimulation() {
     } else {
       renderer.render(scene, camSys.getCamera());
     }
+    multiView?.render();
   }
 
   window.addEventListener('resize', ()=>{
