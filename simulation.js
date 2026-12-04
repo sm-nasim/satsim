@@ -16,6 +16,7 @@ import {
   toggleSpacecraftBoundingBoxVisibility, 
   getSpacecraftBody, 
   getSpacecraftMesh, 
+  stepSpacecraftPhysics,
   updateSpacecraft,
   updateSatelliteMass,
   consumeFuel,
@@ -30,7 +31,7 @@ import { createThrusterVisual, setThrusterEffectActive, updateThrusterEffects } 
 // Extracted modules
 import { getConfiguration, getSpacecraftModel } from './configLoader.js';
 import { loadSpaceStation, setupLighting, addEyeChart } from './environmentSetup.js';
-import { addInspectionVehicle } from './inspectionVehicle.js';
+import { addInspectionVehicle, setInspectionCollisionVisibility } from './inspectionVehicle.js';
 import { DockingManager } from './dockingManager.js';
 import { MissionClock } from './missionClock.js';
 import { SoundManager } from './soundManager.js';
@@ -98,8 +99,10 @@ function initSimulation() {
   let lampManager;
   let station;
   let inspectionVehicle;
+  let collisionHullsVisible = false;
   addInspectionVehicle(scene, world).then(vehicle => {
     inspectionVehicle = vehicle;
+    setInspectionCollisionVisibility(vehicle, collisionHullsVisible);
   });
   let dockingManager;
   let missionClock;
@@ -694,23 +697,20 @@ function initSimulation() {
       }
       paused = !paused;
     }
-    if (backtickPressed && k === 'h') {
-      toggleHullVisibility();
-
-      // Check the status text to see if hulls are now visible
-      const hullStatus = document.getElementById('hull-status').textContent;
-      const showHulls = hullStatus === 'Hulls Visible';
+    if (backtickPressed && k === 'h' && !e.repeat) {
+      collisionHullsVisible = toggleHullVisibility();
+      setInspectionCollisionVisibility(inspectionVehicle, collisionHullsVisible);
 
       // Manually toggle the docking port collision box to match the hulls
       if (window.dockingPortCollisionMesh) {
-        window.dockingPortCollisionMesh.visible = showHulls;
+        window.dockingPortCollisionMesh.visible = collisionHullsVisible;
       }
 
-      toggleSpacecraftBoundingBoxVisibility(showHulls);
+      toggleSpacecraftBoundingBoxVisibility(collisionHullsVisible);
 
       // Also toggle the second spacecraft bounding box
       if (dockingManager.secondSpacecraftBoundingBoxMesh) {
-        dockingManager.secondSpacecraftBoundingBoxMesh.visible = showHulls;
+        dockingManager.secondSpacecraftBoundingBoxMesh.visible = collisionHullsVisible;
       }
     }
     if (backtickPressed && k === 'x') {
@@ -718,7 +718,8 @@ function initSimulation() {
       toggleUIVisibility('distance-info', showDistanceInfo);
       screenInfo?.setEnabled('distance-info', showDistanceInfo);
     }
-    if (backtickPressed && k === 'b') {
+    if (backtickPressed && k === 'b' && !e.repeat) {
+      lampManager?.setHelpersVisible(false);
       dockingManager.toggleDockingBoxes();
     }
     if (backtickPressed && k === 'z') {
@@ -738,9 +739,9 @@ function initSimulation() {
       toggleUIVisibility('reaction-wheel-status', newMode === 'reactionwheels');
       toggleUIVisibility('cmg-status', newMode === 'cmgs');
     }
-    if (k === 'v' && lampManager) {
+    if (k === 'v' && lampManager && !e.repeat) {
       if (backtickPressed) {
-        lampManager.toggleHelpers();
+        if (lampManager.toggleHelpers()) dockingManager.setDockingBoxesVisible(false);
       } else {
         const lampsVisible = lampManager.toggleLamps();
         updateUIText('lamp-status-text', lampsVisible ? 'ON' : 'OFF');
@@ -1170,7 +1171,7 @@ function initSimulation() {
         }
       });
       
-      world.step(1/60);
+      stepSpacecraftPhysics(world, satBody, 1 / 60);
     }
 
     if (getSpacecraftBody()) {

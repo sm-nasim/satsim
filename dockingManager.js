@@ -307,12 +307,16 @@ export class DockingManager {
 
   // Toggle visibility of the docking zone acceptance boxes (` + b)
   toggleDockingBoxes() {
-    this.ensureDockingBoxVisuals();
-    this.dockingBoxesVisible = !this.dockingBoxesVisible;
+    return this.setDockingBoxesVisible(!this.dockingBoxesVisible);
+  }
+
+  setDockingBoxesVisible(visible) {
+    if (visible) this.ensureDockingBoxVisuals();
+    this.dockingBoxesVisible = visible;
     for (const mesh of this.dockingBoxVisuals) {
-      mesh.visible = this.dockingBoxesVisible;
+      mesh.visible = visible;
     }
-    console.log(`Docking bounding boxes ${this.dockingBoxesVisible ? 'shown' : 'hidden'} (${this.dockingBoxVisuals.length} zone(s))`);
+    return visible;
   }
 
   // Cycle which docking zone the HUD shows info for (` + z). Returns the new

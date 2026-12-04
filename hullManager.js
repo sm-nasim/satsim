@@ -3,6 +3,7 @@
 // Import necessary libraries directly into this module
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { createStaticConvexHullBody, installStaticHullContacts } from './convexHullCollision.js';
 
 // Hull-related variables
 let hulls = [];
@@ -12,6 +13,7 @@ let showHulls = false; // Hulls are hidden by default
 
 // Load convex hulls from JSON file
 export function loadConvexHulls(CONVEX_HULLS_PATH, scene, world) {
+  installStaticHullContacts(world);
   fetch(CONVEX_HULLS_PATH)
     .then(response => {
       if (!response.ok) {
@@ -120,19 +122,8 @@ function createBoxHull(hullData, index, scene, world) {
 }
 
 function createConvexHull(hullData, index, scene, world) {
-  // Convert vertices to CANNON.Vec3
-  const vertices = hullData.vertices.map(v => 
-    new CANNON.Vec3(v.x, v.y, v.z)
-  );
-  
-  // Create physics body
-  const shape = new CANNON.ConvexPolyhedron({
-    vertices: vertices,
-    faces: hullData.faces
-  });
-  
-  const body = new CANNON.Body({ mass: 0 }); // Static body
-  body.addShape(shape);
+  const body = createStaticConvexHullBody(hullData);
+  const [{ vertices, faces }] = body.shapes;
   world.addBody(body);
   hullBodies.push(body);
   
@@ -150,8 +141,8 @@ function createConvexHull(hullData, index, scene, world) {
   
   // Add faces to geometry
   const indices = [];
-  hullData.faces.forEach(face => {
-    indices.push(...face);
+  faces.forEach(face => {
+    for (let i = 1; i < face.length - 1; i++) indices.push(face[0], face[i], face[i + 1]);
   });
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
@@ -164,6 +155,7 @@ function createConvexHull(hullData, index, scene, world) {
   });
   
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.copy(body.position);
   mesh.visible = showHulls;
   scene.add(mesh);
   hullMeshes.push(mesh);
@@ -186,4 +178,5 @@ export function toggleHullVisibility() {
   });
   
   document.getElementById('hull-status').textContent = showHulls ? 'Hulls Visible' : 'Hulls Hidden';
+  return showHulls;
 }

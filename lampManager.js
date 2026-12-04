@@ -29,7 +29,11 @@ export class LampManager {
   }
 
   toggleHelpers() {
-    this.helpersVisible = !this.helpersVisible;
+    return this.setHelpersVisible(!this.helpersVisible);
+  }
+
+  setHelpersVisible(visible) {
+    this.helpersVisible = visible;
     this.lampHelpers.forEach(helper => {
       helper.visible = this.helpersVisible;
     });

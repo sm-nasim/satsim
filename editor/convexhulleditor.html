@@ -401,6 +401,7 @@
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
         import * as CANNON from 'cannon-es';
+        import { createStaticConvexHullBody, exportConvexGeometry, installStaticHullContacts } from '../convexHullCollision.js';
 
         // Scene setup
         const scene = new THREE.Scene();
@@ -431,6 +432,7 @@
         
         // Physics world
         const world = new CANNON.World();
+        installStaticHullContacts(world);
         world.gravity.set(0, -9.82, 0);
         world.broadphase = new CANNON.NaiveBroadphase();
         
@@ -1064,48 +1066,10 @@
                             hullGeometry.computeBoundingBox();
                             hullGeometry.computeBoundingSphere();
                             
+                            const body = createStaticConvexHullBody(exportConvexGeometry(hullGeometry));
                             scene.add(hullMesh);
-                            
-                            // Create corresponding physics body
-                            const vertices = [];
-                            const faces = [];
-                            
-                            // Extract vertices from the geometry
-                            const positionAttribute = hullGeometry.attributes.position;
-                            for (let i = 0; i < positionAttribute.count; i++) {
-                                vertices.push(new CANNON.Vec3(
-                                    positionAttribute.getX(i),
-                                    positionAttribute.getY(i),
-                                    positionAttribute.getZ(i)
-                                ));
-                            }
-                            
-                            // Extract faces from the geometry
-                            const indexAttribute = hullGeometry.index;
-                            if (indexAttribute) {
-                                for (let i = 0; i < indexAttribute.count; i += 3) {
-                                    faces.push([
-                                        indexAttribute.getX(i),
-                                        indexAttribute.getX(i + 1),
-                                        indexAttribute.getX(i + 2)
-                                    ]);
-                                }
-                            } else {
-                                // If there's no index, assume the vertices are defined in triples
-                                for (let i = 0; i < vertices.length; i += 3) {
-                                    faces.push([i, i + 1, i + 2]);
-                                }
-                            }
-                            
-                            const shape = new CANNON.ConvexPolyhedron({
-                                vertices: vertices,
-                                faces: faces
-                            });
-                            
-                            const body = new CANNON.Body({ mass: 0 });
-                            body.addShape(shape);
                             world.addBody(body);
-                            
+
                             hulls.push({
                                 mesh: hullMesh,
                                 geometry: hullGeometry,
@@ -1172,40 +1136,7 @@
                             size: hull.size
                         };
                     } else {
-                        // Extract vertices from the geometry
-                        const vertices = [];
-                        const positionAttribute = hull.geometry.attributes.position;
-                        for (let i = 0; i < positionAttribute.count; i++) {
-                            vertices.push({
-                                x: positionAttribute.getX(i),
-                                y: positionAttribute.getY(i),
-                                z: positionAttribute.getZ(i)
-                            });
-                        }
-                        
-                        // Extract faces from the geometry
-                        const faces = [];
-                        const indexAttribute = hull.geometry.index;
-                        if (indexAttribute) {
-                            for (let i = 0; i < indexAttribute.count; i += 3) {
-                                faces.push([
-                                    indexAttribute.getX(i),
-                                    indexAttribute.getX(i + 1),
-                                    indexAttribute.getX(i + 2)
-                                ]);
-                            }
-                        } else {
-                            // If there's no index, assume the vertices are defined in triples
-                            for (let i = 0; i < vertices.length; i += 3) {
-                                faces.push([i, i + 1, i + 2]);
-                            }
-                        }
-                        
-                        return {
-                            type: 'convex',
-                            vertices: vertices,
-                            faces: faces
-                        };
+                        return { type: 'convex', ...exportConvexGeometry(hull.geometry) };
                     }
                 })
             };
@@ -1328,21 +1259,10 @@
                                 hullGeometry.computeBoundingBox();
                                 hullGeometry.computeBoundingSphere();
                                 
+                                const body = createStaticConvexHullBody(hullData);
                                 scene.add(hullMesh);
-                                
-                                // Create corresponding physics body
-                                const cannonVertices = hullData.vertices.map(v => new CANNON.Vec3(v.x, v.y, v.z));
-                                const faces = hullData.faces;
-                                
-                                const shape = new CANNON.ConvexPolyhedron({
-                                    vertices: cannonVertices,
-                                    faces: faces
-                                });
-                                
-                                const body = new CANNON.Body({ mass: 0 });
-                                body.addShape(shape);
                                 world.addBody(body);
-                                
+
                                 hulls.push({
                                     mesh: hullMesh,
                                     geometry: hullGeometry,

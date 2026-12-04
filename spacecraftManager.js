@@ -298,6 +298,27 @@ export function getSpacecraftMesh() {
   return spacecraftGroup;
 }
 
+export function stepSpacecraftPhysics(world, body, dt) {
+  const surfaceSpeed = body.velocity.length() + body.angularVelocity.length() * body.boundingRadius;
+  const acceleration = body.force.length() * body.invMass;
+  const travel = (surfaceSpeed + acceleration * dt) * dt;
+  const substeps = Math.min(16, Math.max(1, Math.ceil(travel / 0.04)));
+  if (substeps === 1) {
+    world.step(dt);
+    return;
+  }
+
+  // Cannon clears both accumulators at each step. Carry the original flight
+  // input across the substeps to preserve the requested thrust and torque.
+  const force = body.force.clone();
+  const torque = body.torque.clone();
+  for (let i = 0; i < substeps; i++) {
+    body.force.copy(force);
+    body.torque.copy(torque);
+    world.step(dt / substeps);
+  }
+}
+
 // Update the spacecraft group to match the physics body
 export function updateSpacecraft() {
   if (spacecraftGroup && spacecraftBody) {

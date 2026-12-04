@@ -2,13 +2,47 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createStaticConvexHullShape, exportConvexGeometry, installStaticHullContacts } from './convexHullCollision.js';
 
 // Simplified Dream Chaser exterior based on the supplied vehicle reference.
 // Model axes: X span, Y up, +Z nose. Approx. 9 m long and 7.16 m across.
 const INSPECTION_POSITION = new THREE.Vector3(-15, -4, 7);
+const COLLISION_OVERLAY_NAME = 'Dream Chaser Cannon collision hulls';
+
+function addCollisionOverlay(vehicle, body) {
+  const overlay = new THREE.Group();
+  overlay.name = COLLISION_OVERLAY_NAME;
+  overlay.visible = false;
+  const material = new THREE.LineBasicMaterial({
+    color: 0xffc05c, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false
+  });
+
+  body.shapes.forEach((shape, index) => {
+    const surface = new THREE.BufferGeometry();
+    const positions = shape.vertices.flatMap(vertex => vertex.toArray());
+    const triangles = [];
+    for (const face of shape.faces) {
+      for (let i = 1; i < face.length - 1; i++) triangles.push(face[0], face[i], face[i + 1]);
+    }
+    surface.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    surface.setIndex(triangles);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(surface), material);
+    surface.dispose();
+    outline.position.copy(body.shapeOffsets[index]);
+    outline.quaternion.copy(body.shapeOrientations[index]);
+    overlay.add(outline);
+  });
+
+  vehicle.add(overlay);
+}
+
+export function setInspectionCollisionVisibility(vehicle, visible) {
+  const overlay = vehicle?.getObjectByName(COLLISION_OVERLAY_NAME);
+  if (overlay) overlay.visible = visible;
+}
 
 async function loadDetailedInspectionVehicle(scene, world) {
-  const url = new URL('./assets/dream-chaser/dream-chaser.glb', import.meta.url);
+  const url = new URL('./assets/dream-chaser/dream-chaser.glb?v=2', import.meta.url);
   const { scene: model } = await new GLTFLoader().loadAsync(url.href);
   const hulls = model.userData.collisionHulls;
   if (!hulls) throw new Error('Missing Dream Chaser collision geometry');
@@ -17,33 +51,15 @@ async function loadDetailedInspectionVehicle(scene, world) {
     mass: 0,
     position: new CANNON.Vec3(INSPECTION_POSITION.x, INSPECTION_POSITION.y, INSPECTION_POSITION.z)
   });
-  // The source mesh is already upright (+Y up, +Z nose).
+  installStaticHullContacts(world);
+  // The GLB stores reduced collision outlines separately from the render mesh.
+  // Each section retains its own hull, leaving the gaps between sections open.
   for (const points of Object.values(hulls)) {
     const geometry = new ConvexGeometry(points.map(point => new THREE.Vector3(...point)));
-    const positions = geometry.getAttribute('position');
-    const vertexIndices = new Map();
-    const vertices = [];
-    const faces = [];
-    const center = new CANNON.Vec3();
-    for (let i = 0; i < positions.count; i += 3) {
-      const face = [];
-      for (let j = i; j < i + 3; j++) {
-        const xyz = [positions.getX(j), positions.getY(j), positions.getZ(j)];
-        const key = xyz.join(',');
-        if (!vertexIndices.has(key)) {
-          vertexIndices.set(key, vertices.length);
-          const vertex = new CANNON.Vec3(...xyz);
-          center.vadd(vertex, center);
-          vertices.push(vertex);
-        }
-        face.push(vertexIndices.get(key));
-      }
-      faces.push(face);
-    }
+    const data = exportConvexGeometry(geometry);
     geometry.dispose();
-    center.scale(1 / vertices.length, center);
-    vertices.forEach(vertex => vertex.vsub(center, vertex));
-    body.addShape(new CANNON.ConvexPolyhedron({ vertices, faces }), center);
+    const { shape, center } = createStaticConvexHullShape(data);
+    body.addShape(shape, center);
   }
 
   const vehicle = new THREE.Group();
@@ -65,6 +81,7 @@ async function loadDetailedInspectionVehicle(scene, world) {
   const fill = new THREE.PointLight(0xffffff, 45, 12);
   fill.position.set(4, 5, 2);
   vehicle.add(fill);
+  addCollisionOverlay(vehicle, body);
   scene.add(vehicle);
   world.addBody(body);
   return vehicle;
@@ -562,6 +579,7 @@ function addBuiltInInspectionVehicle(scene, world) {
   vehicle.add(inspectionFill);
 
   vehicle.position.copy(INSPECTION_POSITION);
+  addCollisionOverlay(vehicle, body);
   scene.add(vehicle);
   world.addBody(body);
   return vehicle;
