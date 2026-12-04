@@ -121,6 +121,8 @@
       cursor: pointer;
     }
     .launch-button:hover { background: #204251; }
+    .launch-button:disabled { cursor: wait; opacity: 0.72; }
+    .launch-status { margin: 10px 0 0; text-align: center; color: var(--launch-muted); }
     .launch-button.primary {
       display: inline-flex;
       align-items: center;
@@ -575,6 +577,7 @@
           <button id="start-simulation-button" class="launch-button primary" type="button">Start Simulation <span class="launch-arrow" aria-hidden="true">→</span></button>
           <button id="use-defaults-button" class="launch-button" type="button" title="Clear uploaded files and use the training scenario">Use Defaults</button>
         </div>
+        <p class="launch-status" id="launch-status" role="status" hidden></p>
       </main>
     </div>
   </div>
@@ -780,7 +783,14 @@
     "imports": {
       "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
       "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/",
-      "cannon-es": "https://unpkg.com/cannon-es@0.20.0/dist/cannon-es.js"
+      "cannon-es": "https://unpkg.com/cannon-es@0.20.0/dist/cannon-es.js",
+      "./CameraSystem.js": "./CameraSystem.js?v=startup-1",
+      "./spacecraftManager.js": "./spacecraftManager.js?v=startup-1",
+      "./inspectionVehicle.js": "./inspectionVehicle.js?v=startup-1",
+      "./convexHullCollision.js": "./convexHullCollision.js?v=startup-1",
+      "./hullManager.js": "./hullManager.js?v=startup-1",
+      "./dockingManager.js": "./dockingManager.js?v=startup-1",
+      "./lampManager.js": "./lampManager.js?v=startup-1"
     }
   }
   </script>
@@ -1079,26 +1089,32 @@
       statusElements.secondDockingLocation.style.color = 'var(--launch-muted)';
     });
     
-    // Start simulation button
-    startSimulationButton.addEventListener('click', () => {
-      // Hide the menu and show the simulation
-      fileUploadMenu.style.display = 'none';
-      simulationContainer.style.display = 'block';
-      
-      // Make uploadedFiles available globally for the simulation
+    const launchStatus = document.getElementById('launch-status');
+    let needsReload = false;
+    startSimulationButton.addEventListener('click', async () => {
+      if (needsReload) {
+        location.reload();
+        return;
+      }
+      startSimulationButton.disabled = true;
+      launchStatus.hidden = false;
+      launchStatus.textContent = 'Loading the simulator…';
       window.uploadedFiles = uploadedFiles;
-      
-      // Get graphics settings
-      const ssaoEnabled = document.getElementById('ssao-enabled').checked;
-      window.graphicsSettings = {
-        ssaoEnabled: ssaoEnabled
-      };
-      
-      // Dispatch a custom event to signal that simulation should start
-      window.dispatchEvent(new CustomEvent('startSimulation'));
-      
-      // Set up export button functionality
-      setupExportButton();
+      window.graphicsSettings = { ssaoEnabled: document.getElementById('ssao-enabled').checked };
+
+      try {
+        const { startSimulation } = await import('./simulation.js?v=startup-1');
+        await startSimulation();
+        setupExportButton();
+        fileUploadMenu.style.display = 'none';
+        simulationContainer.style.display = 'block';
+      } catch (error) {
+        console.error('SatSim startup failed:', error);
+        launchStatus.textContent = 'The simulator could not start. Reload the page and check that WebGL is available.';
+        startSimulationButton.textContent = 'Reload SatSim';
+        startSimulationButton.disabled = false;
+        needsReload = true;
+      }
     });
     
     // Function to set up the export button
@@ -1113,7 +1129,5 @@
     }
   </script>
   
-  <!-- Simulation script (initially waits for the start event) -->
-  <script type="module" src="simulation.js?v=wing-contacts"></script>
 </body>
 </html>

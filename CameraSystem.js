@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // Camera System Class
 export class CameraSystem {
-    constructor(renderer, targetObject) {
+    constructor(renderer, targetObject, cameraConfig) {
         // Initialize camera
         this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
         this.defaultFov = 75; // Store original FOV
@@ -55,7 +55,8 @@ export class CameraSystem {
         window.addEventListener('resize', this.handleResize.bind(this));
         
         // Load camera configurations - now using the new method
-        this.initializeCameras();
+        if (cameraConfig) this.loadCamerasWithConfig(cameraConfig);
+        else this.initializeCameras();
     }
     
     // New method to initialize cameras (checks for uploaded files first)

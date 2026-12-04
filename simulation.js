@@ -58,12 +58,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
-// Wait for the startSimulation event before initializing
-window.addEventListener('startSimulation', () => {
-  initSimulation();
-});
-
-function initSimulation() {
+export function startSimulation() {
   const CONVEX_HULLS_PATH = 'convex-hulls.json';
 
   const scene = new THREE.Scene();
@@ -78,10 +73,14 @@ function initSimulation() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft, smoother shadows
   renderer.outputColorSpace = THREE.SRGBColorSpace; // Better color output
-  // Cap pixel ratio at 2× — on 3× Retina displays the default renders 9× as
-  // many fragments for minimal visual benefit.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  function resizeRenderer() {
+    const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;
+    const pixelBudget = 2500000;
+    const scale = Math.sqrt(pixelBudget / Math.max(1, width * height));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, scale));
+    renderer.setSize(width, height);
+  }
+  resizeRenderer();
   document.getElementById('simulation-container').appendChild(renderer.domElement);
 
   const world = new CANNON.World();
@@ -185,7 +184,7 @@ function initSimulation() {
     if (config.editorFormatVersion === 2 && config.model?.geometryFrame === 'source') {
       modelProperties.sourceModelTransform = config.model;
     }
-    loadSpacecraft(modelFile, scene, world, rotation, centroidModel, modelProperties, (body, mesh) => {
+    const configureSpacecraft = (body, mesh) => {
       satBody = body;
       satMesh = mesh;
       
@@ -236,7 +235,7 @@ function initSimulation() {
         soundManager.playCollision(intensity);
       });
 
-      camSys = new CameraSystem(renderer, satMesh);
+      camSys = new CameraSystem(renderer, satMesh, config.cameras);
       window.camSys = camSys;
       
       attitudeControl = new AttitudeControlSystem(satBody, scene);
@@ -270,7 +269,12 @@ function initSimulation() {
       // Load the second (static) spacecraft + its docking port
       dockingManager.loadSecondSpacecraft();
 
-      main(config, !modelFile);
+      return main(config, !modelFile);
+    };
+    return new Promise((resolve, reject) => {
+      loadSpacecraft(modelFile, scene, world, rotation, centroidModel, modelProperties, (body, mesh) => {
+        Promise.resolve().then(() => configureSpacecraft(body, mesh)).then(resolve, reject);
+      }, reject);
     });
   }
 
@@ -939,8 +943,6 @@ function initSimulation() {
       // Load lamps configuration
       await lampManager.loadLampsWithConfig(config.lamps);
       
-      // Load camera configuration
-      camSys.loadCamerasWithConfig(config.cameras);
       multiView = new MultiView(renderer, scene, camSys);
       
       if (attitudeControl.loaded) console.log('Attitude control system loaded');
@@ -950,7 +952,7 @@ function initSimulation() {
       document.getElementById('hull-status').textContent = 'Spacecraft Loaded';
     } catch (error) {
       console.error('Error during initialization:', error);
-      document.getElementById('hull-status').textContent = `Error: ${error.message}`;
+      throw error;
     }
 
     // Set up ambient occlusion (SSAO) post-processing following the official
@@ -959,34 +961,26 @@ function initSimulation() {
     // Only initialize if SSAO is enabled in graphics settings.
     const ssaoEnabled = window.graphicsSettings && window.graphicsSettings.ssaoEnabled !== false;
     
-    // The EffectComposer always runs so FXAA anti-aliasing can be applied.
-    // Note: the composer renders into non-multisampled render targets, so the
-    // renderer's MSAA flag has no effect on this path; FXAA replaces it.
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camSys.getCamera()));
-
     if (ssaoEnabled) {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camSys.getCamera()));
       const ssaoPass = new SSAOPass(scene, camSys.getCamera(), window.innerWidth, window.innerHeight);
       // Tuned for the spacecraft's metric scale (model is a few meters across).
       ssaoPass.kernelRadius = 0.5;
       ssaoPass.minDistance = 0.001;
       ssaoPass.maxDistance = 0.05;
       composer.addPass(ssaoPass);
+      composer.addPass(new OutputPass());
+      fxaaPass = new ShaderPass(FXAAShader);
+      const pixelRatio = renderer.getPixelRatio();
+      fxaaPass.material.uniforms.resolution.value.set(
+        1 / (window.innerWidth * pixelRatio), 1 / (window.innerHeight * pixelRatio)
+      );
+      composer.addPass(fxaaPass);
       console.log('SSAO enabled');
     } else {
-      console.log('SSAO disabled for better performance');
+      console.log('Rendering directly with WebGL anti-aliasing');
     }
-
-    // OutputPass converts linear lighting -> sRGB display space. FXAA runs last
-    // so it operates on the final display-referred image.
-    composer.addPass(new OutputPass());
-
-    fxaaPass = new ShaderPass(FXAAShader);
-    const pixelRatio = renderer.getPixelRatio();
-    fxaaPass.material.uniforms['resolution'].value.x = 1 / (window.innerWidth * pixelRatio);
-    fxaaPass.material.uniforms['resolution'].value.y = 1 / (window.innerHeight * pixelRatio);
-    composer.addPass(fxaaPass);
-    console.log('FXAA enabled');
 
     animate();
   }
@@ -1274,14 +1268,17 @@ function initSimulation() {
   }
 
   window.addEventListener('resize', ()=>{
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+    resizeRenderer();
+    if (composer) {
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(window.innerWidth, window.innerHeight);
+    }
     if (fxaaPass) {
       const pixelRatio = renderer.getPixelRatio();
       fxaaPass.material.uniforms['resolution'].value.x = 1 / (window.innerWidth * pixelRatio);
       fxaaPass.material.uniforms['resolution'].value.y = 1 / (window.innerHeight * pixelRatio);
     }
-    camSys.handleResize();
+    camSys?.handleResize();
   });
 
   // Export current position and orientation to JSON file.
@@ -1328,5 +1325,5 @@ function initSimulation() {
     console.log('Exported position/orientation:', positionData);
   });
 
-  initializeDefaultSpacecraft();
+  return initializeDefaultSpacecraft();
 }

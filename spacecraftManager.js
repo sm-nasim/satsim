@@ -78,7 +78,7 @@ let fuelMass = 5;
 let maxFuelMass = 5;
 
 // Load spacecraft model from a File object
-export function loadSpacecraft(file, scene, world, rotation, centroidModel, properties, onLoaded) {
+export function loadSpacecraft(file, scene, world, rotation, centroidModel, properties, onLoaded, onError) {
   // Clean up previous spacecraft if it exists
   if (spacecraftGroup) {
     scene.remove(spacecraftGroup);
@@ -98,32 +98,36 @@ export function loadSpacecraft(file, scene, world, rotation, centroidModel, prop
   const fileName = file.name.toLowerCase();
   const isGLB = fileName.endsWith('.glb') || fileName.endsWith('.gltf');
   const url = URL.createObjectURL(file);
+  const handleError = error => {
+    URL.revokeObjectURL(url);
+    if (onError) onError(error);
+    else console.error('Spacecraft model failed to load:', error);
+  };
 
   if (isGLB) {
     const loader = new GLTFLoader();
     loader.load(
       url,
       gltf => {
+        URL.revokeObjectURL(url);
         const model = gltf.scene;
         processLoadedModel(model, rotation, centroidModel, properties, scene, world, onLoaded);
       },
       undefined,
-      err => console.error('GLTF load error:', err)
+      handleError
     );
   } else { // Assume STL
     const loader = new STLLoader();
     loader.load(
       url,
       geometry => {
+        URL.revokeObjectURL(url);
         const material = new THREE.MeshStandardMaterial({ color: 0x888888 });
         const model = new THREE.Mesh(geometry, material);
         processLoadedModel(model, rotation, centroidModel, properties, scene, world, onLoaded);
       },
       undefined,
-      error => {
-        console.error('Error loading STL model:', error);
-        document.getElementById('hull-status').textContent = 'Error: Invalid STL file';
-      }
+      handleError
     );
   }
 }
