@@ -35,6 +35,10 @@ SatSim provides a 3D environment for practicing spacecraft maneuvers and explori
 
 > **Backtick** is the ` key, usually located to the left of **1** and shared with **~**. Hold it while pressing a shortcut key.
 
+### Dream Chaser autopilot demo
+
+Start the default scenario and open **Autopilot** in the lower-right corner. Select **Run demo** to undock from Gateway, fly past Dream Chaser, and return to the original docking zone. Watch the current flight phase in Autopilot or open **Flight log** to review the maneuvers. The **Program editor** contains the demo code and accepts your own JavaScript controller.
+
 ## Flight Controls
 
 ### Movement

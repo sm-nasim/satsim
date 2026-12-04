@@ -14,7 +14,7 @@ let showHulls = false; // Hulls are hidden by default
 // Load convex hulls from JSON file
 export function loadConvexHulls(CONVEX_HULLS_PATH, scene, world) {
   installStaticHullContacts(world);
-  fetch(CONVEX_HULLS_PATH)
+  return fetch(CONVEX_HULLS_PATH)
     .then(response => {
       if (!response.ok) {
         throw new Error(`Failed to load convex hulls: ${response.status}`);
@@ -24,7 +24,7 @@ export function loadConvexHulls(CONVEX_HULLS_PATH, scene, world) {
     .then(data => {
       if (!data.hulls || data.hulls.length === 0) {
         console.warn('No hulls found in the convex hulls file');
-        return;
+        return false;
       }
       
       console.log(`Loading ${data.hulls.length} convex hulls`);
@@ -44,10 +44,12 @@ export function loadConvexHulls(CONVEX_HULLS_PATH, scene, world) {
       // Update hull info display
       document.getElementById('hull-status').textContent = 'Hulls Loaded';
       document.getElementById('hull-count').textContent = `Hull Count: ${hullBodies.length}`;
+      return hullBodies.length > 0;
     })
     .catch(error => {
       console.error('Error loading convex hulls:', error);
       document.getElementById('hull-status').textContent = 'Error Loading Hulls';
+      return false;
     });
 }
 

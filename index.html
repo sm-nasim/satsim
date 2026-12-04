@@ -387,19 +387,50 @@
     #controls-binding-message { min-height: 28px; margin: 8px 0; color: #aaa; font-size: 11px; }
     #controls-binding-message.warning { color: #f66; }
     #distance-info { display: none; }
-    #controller-panel { position: relative; pointer-events: auto; width: min(370px, calc(100vw - 2 * var(--hud-edge))); max-height: 72vh; overflow-y: auto; z-index: 120; }
-    #controller-code { width: 100%; height: 260px; box-sizing: border-box; background: #050505; color: #0f0; border: 1px solid #333; font-family: monospace; font-size: 11px; resize: vertical; }
-    #controller-output { width: 100%; height: 110px; box-sizing: border-box; background: #050505; color: #0ff; border: 1px solid #333; font-family: monospace; font-size: 11px; resize: vertical; margin-top: 6px; }
-    #controller-input { width: 100%; box-sizing: border-box; background: #111; color: #fff; border: 1px solid #333; font-family: monospace; font-size: 11px; margin-top: 4px; }
-    .controller-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-    .controller-row button { padding: 3px 8px; background: #222; color: #eee; border: 1px solid #555; cursor: pointer; }
-    .controller-row button:hover { background: #333; }
+    #controller-panel {
+      position: relative; pointer-events: auto; width: min(405px, calc(100vw - 2 * var(--hud-edge)));
+      max-height: 72vh; overflow: auto; z-index: 120; padding: 0; border-color: #397789;
+    }
+    .controller-menu-header { position: sticky; top: 0; z-index: 1; background: #102b36; }
+    #controller-menu-toggle {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; min-height: 40px; padding: 8px 12px; color: var(--hud-text);
+      border: 0; border-bottom: 1px solid #275062; background: transparent;
+      font: 700 12px system-ui, sans-serif; text-align: left; letter-spacing: 0.07em;
+    }
+    #controller-menu-toggle:hover { background: #163b48; }
+    #controller-menu-toggle::after { content: '⌄'; color: var(--hud-accent); font-size: 17px; line-height: 1; }
+    #controller-menu-toggle[aria-expanded="true"]::after { transform: rotate(180deg); }
+    #controller-menu-body { padding: 11px; }
+    .controller-mission { padding: 10px; border: 1px solid #275062; border-radius: 5px; background: #0c202a; }
+    .controller-mission .hud-summary strong { font-size: 13px; }
+    .controller-phase { margin: 5px 0 9px; color: var(--hud-accent); font-size: 12px; }
+    #controller-status[data-state="off"] { color: var(--hud-muted); }
+    .controller-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 7px; }
+    .controller-row button {
+      min-height: 33px; padding: 5px 9px; border: 1px solid #366273; border-radius: 4px;
+      background: #14303d; color: var(--hud-text); cursor: pointer; font: 600 11px system-ui, sans-serif;
+    }
+    .controller-row button:hover { background: #1d4756; }
+    .controller-row button:disabled { opacity: 0.6; cursor: default; }
+    .controller-row #controller-run-demo { background: #83f4e3; border-color: #83f4e3; color: #092421; }
+    .controller-row #controller-run-demo:hover:not(:disabled) { background: #b4fff3; }
+    .controller-row label { display: flex; align-items: center; gap: 5px; color: var(--hud-muted); font-size: 11px; }
+    .controller-row input[type="checkbox"] { accent-color: #83f4e3; }
+    .controller-drawer { margin-top: 9px; border-top: 1px solid #275062; color: var(--hud-accent); }
+    .controller-drawer summary { padding: 7px 0 2px; cursor: pointer; font-size: 12px; font-weight: 650; }
+    #controller-code, #controller-output, #controller-input {
+      width: 100%; box-sizing: border-box; margin-top: 6px; padding: 7px; border: 1px solid #275062;
+      border-radius: 4px; background: #081923; color: var(--hud-text); font: 11px/1.5 ui-monospace, monospace;
+    }
+    #controller-code { height: 185px; resize: vertical; }
+    #controller-output { height: 100px; resize: vertical; color: #afeee8; }
+    .controller-program-input, .controller-keyline { display: block; margin-top: 7px; color: var(--hud-muted); font-size: 11px; }
+    #controller-drop-zone { border: 1px dashed var(--hud-accent); padding: 8px; margin: 7px 0; text-align: center; font-size: 11px; }
     #thruster-menu { max-height: 45vh; z-index: 130; }
     .thruster-menu-header { display: flex; justify-content: space-between; align-items: center; color: var(--hud-text); font-weight: bold; cursor: pointer; user-select: none; }
-    #thruster-menu-toggle, #controller-menu-toggle { width: 22px; height: 21px; padding: 0; }
+    #thruster-menu-toggle { width: 22px; height: 21px; padding: 0; }
      #thruster-menu-body { margin-top: 8px; max-height: calc(45vh - 42px); overflow-y: auto; }
-    .controller-menu-header { display: flex; justify-content: space-between; align-items: center; color: var(--hud-text); font-weight: bold; cursor: pointer; user-select: none; }
-     #controller-menu-body { margin-top: 8px; }
     .thruster-menu-row { display: flex; align-items: center; gap: 6px; padding: 3px 2px; border-radius: 3px; }
     .thruster-menu-row:hover { background: rgba(255,255,255,0.12); }
     .thruster-menu-row.special-disabled { color: #f66; opacity: 0.8; }
@@ -736,35 +767,43 @@
       </div>
     </div>
     <div id="right-bottom-panels">
-      <div id="controller-panel" class="hud-card">
-        <div class="controller-menu-header" id="controller-menu-header">
-          <span>Autopilot Controller</span>
-          <button id="controller-menu-toggle" type="button" aria-label="Expand controller menu">+</button>
+      <section id="controller-panel" class="hud-card" aria-label="Autopilot">
+        <header class="controller-menu-header" id="controller-menu-header">
+          <button id="controller-menu-toggle" type="button" aria-expanded="false" aria-controls="controller-menu-body">AUTOPILOT</button>
+        </header>
+        <div id="controller-menu-body" hidden>
+          <div class="controller-mission">
+            <div class="hud-summary">
+              <strong>Dream Chaser flyby</strong>
+              <span id="controller-status" class="hud-badge" data-state="off">OFF</span>
+            </div>
+            <p id="controller-phase" class="controller-phase" aria-live="polite">Fly past Dream Chaser and return to Gateway.</p>
+            <div class="controller-row">
+              <button type="button" id="controller-run-demo" disabled>Run demo ↗</button>
+              <label><input type="checkbox" id="controller-enabled"> Autopilot engaged</label>
+            </div>
+          </div>
+          <details class="controller-drawer">
+            <summary>Program editor</summary>
+            <div class="controller-row">
+              <button type="button" id="controller-apply">Apply code</button>
+              <button type="button" id="controller-load">Load file</button>
+              <button type="button" id="controller-export">Export</button>
+              <input id="controller-load-file" type="file" accept=".js,.txt" hidden>
+            </div>
+            <div id="controller-drop-zone" style="display: none;">Drop a JavaScript program here</div>
+            <textarea id="controller-code" aria-label="Autopilot JavaScript program" spellcheck="false"></textarea>
+            <label for="controller-input" class="controller-program-input">Program input (<code>inputs.text</code>)</label>
+            <input id="controller-input" type="text">
+            <p class="controller-keyline">Manual controls (<span id="controller-cooperative-controls">configured keys</span>) remain available while autopilot runs.</p>
+          </details>
+          <details class="controller-drawer">
+            <summary>Flight log</summary>
+            <textarea id="controller-output" aria-label="Autopilot flight log" readonly></textarea>
+            <div class="controller-row"><button type="button" id="controller-clear-output">Clear log</button></div>
+          </details>
         </div>
-        <div id="controller-menu-body" style="display: none;">
-          <div class="controller-row">
-            <button id="controller-apply">Apply Code</button>
-            <button id="controller-clear-output">Clear Output</button>
-            <label><input type="checkbox" id="controller-enabled"> Enabled</label>
-            <span>Status: <span id="controller-status" style="color:#f66;">OFF</span></span>
-          </div>
-          <div class="controller-row">
-            <button id="controller-export">Export Program</button>
-            <button id="controller-load">Load Program</button>
-            <input type="file" id="controller-load-file" accept=".js,.txt" style="display: none;">
-          </div>
-          <div id="controller-drop-zone" style="display: none; border: 2px dashed #0f0; border-radius: 5px; padding: 10px; margin: 5px 0; text-align: center; color: #0f0; font-size: 12px; background: rgba(0, 255, 0, 0.1);">
-            Drop a program file here to load
-          </div>
-          <textarea id="controller-code" spellcheck="false"></textarea>
-          <label for="controller-input" style="display:block; margin-top:6px; color:#0ff;">Input text available as inputs.text:</label>
-          <input id="controller-input" type="text" value="hello spacecraft">
-          <textarea id="controller-output" readonly spellcheck="false"></textarea>
-          <div style="color:#aaa; font-size:10px; margin-top:4px;">
-            Cooperative mode: manual <span id="controller-cooperative-controls">configured controls</span> input and controller output are applied together.
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   </div>
 
@@ -785,10 +824,13 @@
       "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/",
       "cannon-es": "https://unpkg.com/cannon-es@0.20.0/dist/cannon-es.js",
       "./CameraSystem.js": "./CameraSystem.js?v=startup-1",
+      "./controller.js": "./controller.js?v=demo-replay",
+      "./demoAutopilot.js": "./demoAutopilot.js?v=demo-replay",
+      "./soundManager.js": "./soundManager.js?v=idle-audio",
       "./spacecraftManager.js": "./spacecraftManager.js?v=startup-1",
       "./inspectionVehicle.js": "./inspectionVehicle.js?v=startup-1",
       "./convexHullCollision.js": "./convexHullCollision.js?v=startup-1",
-      "./hullManager.js": "./hullManager.js?v=startup-1",
+      "./hullManager.js": "./hullManager.js?v=flight-demo",
       "./dockingManager.js": "./dockingManager.js?v=startup-1",
       "./lampManager.js": "./lampManager.js?v=startup-1"
     }
@@ -1103,7 +1145,7 @@
       window.graphicsSettings = { ssaoEnabled: document.getElementById('ssao-enabled').checked };
 
       try {
-        const { startSimulation } = await import('./simulation.js?v=startup-1');
+        const { startSimulation } = await import('./simulation.js?v=demo-replay');
         await startSimulation();
         setupExportButton();
         fileUploadMenu.style.display = 'none';

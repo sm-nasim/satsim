@@ -97,11 +97,13 @@ export function startSimulation() {
   let studentController;
   let lampManager;
   let station;
+  let stationCollisionReady = false;
   let inspectionVehicle;
   let collisionHullsVisible = false;
   addInspectionVehicle(scene, world).then(vehicle => {
     inspectionVehicle = vehicle;
     setInspectionCollisionVisibility(vehicle, collisionHullsVisible);
+    updateDemoAvailability();
   });
   let dockingManager;
   let missionClock;
@@ -241,7 +243,8 @@ export function startSimulation() {
       attitudeControl = new AttitudeControlSystem(satBody, scene);
       attitudeControl.setSatelliteMesh(satMesh);
       attitudeControl.setCenterOfMassOffset(centerOfMassOffset);
-      studentController = new StudentController({ satBody });
+      studentController = new StudentController({ satBody, onRunDemo: startDreamChaserDemo });
+      updateDemoAvailability();
       
       lampManager = new LampManager(scene, satMesh);
       lampManager.setCenterOfMassOffset(centerOfMassOffset);
@@ -281,6 +284,7 @@ export function startSimulation() {
   // Static environment (space station, lights, eye chart) now lives in environmentSetup.js
   loadSpaceStation(scene, loadedStation => {
     station = loadedStation;
+    updateDemoAvailability();
   });
   setupLighting(scene);
   addEyeChart(scene);
@@ -321,7 +325,7 @@ export function startSimulation() {
     // Visual effects (ignition smoke puff + plume fade) live in thrusterEffects.js
     setThrusterEffectActive(thruster, wasActive, !!active);
     // Audio: startup transient on ignition + continuous roar while active.
-    if (soundManager) soundManager.setThrusterActive(thruster, wasActive, !!active);
+    if (wasActive !== !!active) soundManager?.setThrusterActive(thruster, wasActive, !!active);
     if (thruster.index !== highlightedThrusterIndex) {
       setThrusterEmissive(thruster, getThrusterBaseEmissive(thruster));
     }
@@ -362,18 +366,13 @@ export function startSimulation() {
   }
 
   function initializeControllerMenu() {
-    const header = document.getElementById('controller-menu-header');
     const toggle = document.getElementById('controller-menu-toggle');
     const body = document.getElementById('controller-menu-body');
-    if (!header || !toggle || !body) return;
+    if (!toggle || !body) return;
 
-    const setCollapsed = (collapsed) => {
-      body.style.display = collapsed ? 'none' : 'block';
-      toggle.textContent = collapsed ? '+' : '−';
-      toggle.setAttribute('aria-label', collapsed ? 'Expand controller menu' : 'Minimize controller menu');
-    };
-    header.addEventListener('click', () => {
-      setCollapsed(body.style.display !== 'none');
+    toggle.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      toggle.setAttribute('aria-expanded', String(!body.hidden));
     });
   }
 
@@ -669,38 +668,7 @@ export function startSimulation() {
     }
 
     if (backtickPressed && k === 'r') resetSimulation();
-    if (backtickPressed && k === 'p') {
-      if (isDocked && paused) {
-        // Undocking: record the time when we start
-        isDocked = false;
-        hasLeftDockingBoxOnce = true;
-        canDock = false;
-        updateUIText('docking-status', 'NOT DOCKED');
-        missionClock.onUndock();
-      }
-      if (paused) {
-        missionClock.onResume();
-      } else {
-        missionClock.onPause();
-      }
-      paused = !paused;
-    }
-    if (backtickPressed && k === 'f') {
-      if (isDocked && paused) {
-        // Undocking: record the time when we start
-        isDocked = false;
-        hasLeftDockingBoxOnce = true;
-        canDock = false;
-        updateUIText('docking-status', 'NOT DOCKED');
-        missionClock.onUndock();
-      }
-      if (paused) {
-        missionClock.onResume();
-      } else {
-        missionClock.onPause();
-      }
-      paused = !paused;
-    }
+    if (backtickPressed && (k === 'p' || k === 'f') && !e.repeat) toggleSimulationPause();
     if (backtickPressed && k === 'h' && !e.repeat) {
       collisionHullsVisible = toggleHullVisibility();
       setInspectionCollisionVisibility(inspectionVehicle, collisionHullsVisible);
@@ -780,6 +748,55 @@ export function startSimulation() {
   }
   let paused = true; // Start paused so spacecraft stays docked
 
+  function toggleSimulationPause() {
+    if (isDocked && paused) {
+      isDocked = false;
+      hasLeftDockingBoxOnce = true;
+      canDock = false;
+      updateUIText('docking-status', 'NOT DOCKED');
+      missionClock.onUndock();
+    }
+    if (paused) missionClock.onResume();
+    else {
+      missionClock.onPause();
+      thrusters.forEach(thruster => {
+        if (thruster.active) setThrusterActive(thruster, false);
+      });
+    }
+    paused = !paused;
+  }
+
+  function startDreamChaserDemo() {
+    if (Object.values(window.uploadedFiles ?? {}).some(Boolean)) {
+      return 'Use the default scenario to fly this demo.';
+    }
+    if (!studentController.demoAvailable) {
+      return 'Wait for Gateway and Dream Chaser to load.';
+    }
+    if (studentController.demoRunning) return;
+    const dock = dockingManager.isInDockingZone(satBody);
+    if (!isDocked || !paused || dock.zoneName !== 'primary' || !dock.inBox || !dock.inAngle) {
+      return 'Reset at Gateway before starting. Hold Backtick and press R.';
+    }
+    if (userDisabledThrusterIndices.size || specialThrusterModeTriggered) {
+      return 'The demo requires all default thrusters to be available.';
+    }
+    clearManualControlState();
+    if (studentController.runDemo()) toggleSimulationPause();
+  }
+
+  function updateDemoAvailability() {
+    if (!studentController) return;
+    if (Object.values(window.uploadedFiles ?? {}).some(Boolean)) {
+      studentController.setDemoAvailable(false, 'Available in the default scenario.');
+      return;
+    }
+    const ready = Boolean(station && inspectionVehicle && stationCollisionReady);
+    studentController.setDemoAvailable(ready, ready
+      ? 'Fly past Dream Chaser and return to Gateway.'
+      : 'Loading Gateway and Dream Chaser…');
+  }
+
   let specialThrusterModeEnabled = false;
   let disabledThrusterIndex = -1;
   let specialThrusterModeTriggered = false;
@@ -823,6 +840,7 @@ export function startSimulation() {
       setThrusterActive(t, false);
     });
     if (soundManager) soundManager.stopAll();
+    studentController?.finishDemo('Demo reset. Ready at Gateway.');
     
   
     specialThrusterModeEnabled = checkSpecialThrusterModeDate();
@@ -935,7 +953,10 @@ export function startSimulation() {
       initializeControllerMenu();
       
       // Load hulls from the JSON file
-      loadConvexHulls(CONVEX_HULLS_PATH, scene, world);
+      loadConvexHulls(CONVEX_HULLS_PATH, scene, world).then(ready => {
+        stationCollisionReady = ready;
+        updateDemoAvailability();
+      });
       
       // Load attitude control configuration
       await attitudeControl.initializeWithConfigs(config.reactionwheels, config.cmg);
@@ -1220,10 +1241,10 @@ export function startSimulation() {
     if (!isDocked && canDock && hasLeftDockingBoxOnce && dockingStatus.inBox && dockingStatus.inAngle && dockingStatus.withinSpeedLimits && dockingStatus.withinAngularSpeedLimit) {
       isDocked = true; paused = true;
       updateUIText('docking-status', 'DOCKED');
-      satBody.velocity.set(0, 0, 0);
-      satBody.angularVelocity.set(0, 0, 0);
+      stopEverything();
       // Record the time elapsed when we dock
       missionClock.onDock();
+      if (dockingStatus.zoneName === 'primary') studentController?.finishDemo('Demo complete. Docked at Gateway.');
     }
     if (!canDock && !dockingStatus.inBox && hasLeftDockingBoxOnce) {
       canDock = true;

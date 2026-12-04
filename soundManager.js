@@ -50,10 +50,9 @@ export class SoundManager {
     this.loopGain = null;
     this.loopLfo = null;
 
-    // Global count of currently-active thrusters. The loop runs while > 0 and
-    // the startup transient plays only on the 0 -> 1 transition, so any number
-    // of thrusters share one cohesive engine sound instead of overlapping.
-    this.activeCount = 0;
+    // Track the current ignition request for each firing thruster. An old
+    // request can still be waiting for Web Audio or a decoded sound file.
+    this.activeThrusters = new Map();
 
     this.enabled = true;
     this.initialized = false;
@@ -123,36 +122,33 @@ export class SoundManager {
 
   /**
    * Per-thruster state-change hook, mirroring the simulation's
-   * `setThrusterActive(thruster, active)`. Maintains the global active count
+   * `setThrusterActive(thruster, active)`. Tracks firing thrusters
    * and triggers the startup transient + continuous loop as needed.
    *
-   * @param {object} _thruster - The thruster object (unused; sound is global).
+   * @param {object} thruster - The thruster associated with this transition.
    * @param {boolean} wasActive - Whether the thruster was active before.
    * @param {boolean} active - Whether the thruster is active now.
    */
-  async setThrusterActive(_thruster, wasActive, active) {
-    if (!this.enabled) return;
+  async setThrusterActive(thruster, wasActive, active) {
+    if (!this.enabled || active === wasActive) return;
+
+    if (!active) {
+      this.activeThrusters.delete(thruster);
+      if (this.activeThrusters.size === 0) this._stopFiring();
+      return;
+    }
+
+    const ignition = {};
+    this.activeThrusters.set(thruster, ignition);
 
     await this.init();
     await this.resume();
     if (!this.ctx) return;
     if (this.loadingPromise) await this.loadingPromise;
 
-    if (active && !wasActive) {
-      // Always (re)play the startup transient so the pilot hears each new
-      // thruster ignite, even while others are already firing. The continuous
-      // loop only starts/stops on the first/last thruster.
-      const wasFirst = this.activeCount === 0;
-      this.activeCount++;
-      if (wasFirst) {
-        this._startFiring(); // startup transient + continuous loop
-      } else {
-        this._playStartup(); // retrigger ignition transient only
-      }
-    } else if (!active && wasActive) {
-      this.activeCount = Math.max(0, this.activeCount - 1);
-      if (this.activeCount === 0) this._stopFiring();
-    }
+    if (!this.enabled || this.ctx.state !== 'running' || this.activeThrusters.get(thruster) !== ignition) return;
+    if (this.loopSource) this._playStartup();
+    else this._startFiring();
   }
 
   /** Begins the two-layer thruster sound: startup transient + continuous loop. */
@@ -277,9 +273,9 @@ export class SoundManager {
     this.loopGain = null;
   }
 
-  /** Immediately silences everything and resets the active count. */
+  /** Cancels pending ignitions and stops the continuous firing sound. */
   stopAll() {
-    this.activeCount = 0;
+    this.activeThrusters.clear();
     this._stopLoop();
     this._lastCollisionTime = 0;
   }

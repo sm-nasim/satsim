@@ -1,64 +1,20 @@
 import * as THREE from 'three';
 import { CONTROL_COMMAND_KEYS } from './controlBindings.js';
 
-const STARTER_CODE = `// ===== STUDENT AUTOPILOT CONTROLLER =====
-// This is just an example to get you started
-// Edit this code and click Apply. Code updates instantly upon apply button press.
-// Press 1 to toggle this controller on/off.
-
-// ── SENSOR FRAMES ──────────────────────────────────────────────────
-// Every motion sensor is provided in BOTH coordinate frames:
-//
-//   GLOBAL (inertial) — matches the HUD numbers
-//     state.position, state.velocity, state.orientation, state.gyro
-//
-//   BODY-FIXED — what the spacecraft "feels" along its own x/y/z axes.
-//     state.velocityBody, state.gyroBody
-
-let lastPrintTime = 0;
-
-function computeControl(state, inputs) {
-  // Body-fixed sensors (orientation-independent — use these for PID).
-  const vb = state.velocityBody;   // m/s  along body x/y/z
-  const gb = state.gyroBody;       // deg/s around body x/y/z
-
-  // Global sensors (match the HUD — use for navigation/docking).
-  const position    = state.position;
-  const velocity    = state.velocity;
-  const orientation = state.orientation;
-  const message = inputs.text;
-
-  // ── PRINT (twice per second) ──────────────────────────────────────
-  if (state.time - lastPrintTime > 0.5) {
-    log('Input box says: ' + message) //you can maybe use this to do something fun
-    log('velBody  x=' + vb.x.toFixed(2) + ' y=' + vb.y.toFixed(2) + ' z=' + vb.z.toFixed(2));
-    log('gyroBody x=' + gb.x.toFixed(2) + ' y=' + gb.y.toFixed(2) + ' z=' + gb.z.toFixed(2));
-    lastPrintTime = state.time; //i gave you your states, rest is up to you :^)
-  }
-  //Last thing I will show you is how to push buttons
-  const keys = [];
-  keys.push('i'); // apply −X rotation
-  keys.push('d');   // apply −X translation
-  //just put as many button pushes as you want and its like you are pressing the keyboard
-  return { keys: keys };// push both keys at the same time
-}
-
-function onKeyPress(key, action) {
-  // Keybind example: press 1 to turn this controller on/off
-  if (key === '1' && action === 'down') {
-    setControllerEnabled(!isControllerEnabled());
-    log('Controller is now ' + (isControllerEnabled() ? 'ON' : 'OFF'));
-  }
-}`;
+import { DREAM_CHASER_DEMO } from './demoAutopilot.js';
 
 function vecToPlain(v) {
   return { x: v?.x || 0, y: v?.y || 0, z: v?.z || 0 };
 }
 
 export class StudentController {
-  constructor({ satBody }) {
+  constructor({ satBody, onRunDemo }) {
     this.satBody = satBody;
     this.enabled = false;
+    this.demoRunning = false;
+    this.demoAvailable = false;
+    this.demoHasRun = false;
+    this.onRunDemo = onRunDemo;
     this.computeControl = () => ({});
     this.onKeyPress = null;
     this.keyStates = {};
@@ -74,18 +30,30 @@ export class StudentController {
     this.clearButton = document.getElementById('controller-clear-output');
     this.toggle = document.getElementById('controller-enabled');
     this.status = document.getElementById('controller-status');
+    this.phase = document.getElementById('controller-phase');
+    this.demoButton = document.getElementById('controller-run-demo');
     this.exportButton = document.getElementById('controller-export');
     this.loadButton = document.getElementById('controller-load');
     this.loadFileInput = document.getElementById('controller-load-file');
     this.dropZone = document.getElementById('controller-drop-zone');
 
-    if (this.editor && !this.editor.value.trim()) this.editor.value = STARTER_CODE;
+    if (this.editor && !this.editor.value.trim()) this.editor.value = DREAM_CHASER_DEMO;
     this.attachUI();
     this.applyCode();
   }
 
   attachUI() {
-    if (this.applyButton) this.applyButton.addEventListener('click', () => this.applyCode());
+    this.demoButton?.addEventListener('click', () => {
+      const message = this.onRunDemo?.();
+      if (message) {
+        this.setPhase(message);
+        this.log(message);
+      }
+      this.demoButton.blur();
+    });
+    this.applyButton?.addEventListener('click', () => {
+      if (this.applyCode() && this.demoRunning) this.finishDemo('Demo stopped. Custom program applied.');
+    });
     if (this.clearButton) this.clearButton.addEventListener('click', () => this.clearOutput());
     if (this.toggle) {
       this.toggle.checked = this.enabled;
@@ -150,8 +118,7 @@ export class StudentController {
     }
   }
 
-  applyCode() {
-    const code = this.editor?.value || STARTER_CODE;
+  applyCode(code = this.editor?.value || DREAM_CHASER_DEMO) {
     const api = {
       log: (message) => this.log(message),
       setControllerEnabled: (enabled) => this.setEnabled(enabled),
@@ -182,7 +149,13 @@ export class StudentController {
     this.enabled = !!enabled;
     // Clear any held controller keys immediately when disabled so thrusters
     // don't keep firing after the autopilot is turned off.
-    if (!this.enabled) this.activeKeys.clear();
+    if (!this.enabled) {
+      this.activeKeys.clear();
+      if (this.demoRunning) {
+        this.demoRunning = false;
+        this.setPhase('Demo disengaged');
+      }
+    }
     if (this.toggle) this.toggle.checked = this.enabled;
     this.updateStatus();
   }
@@ -190,7 +163,40 @@ export class StudentController {
   updateStatus() {
     if (!this.status) return;
     this.status.textContent = this.enabled ? 'ON' : 'OFF';
-    this.status.style.color = this.enabled ? '#0f0' : '#f66';
+    this.status.dataset.state = this.enabled ? 'on' : 'off';
+    if (this.demoButton) {
+      this.demoButton.disabled = this.demoRunning || !this.demoAvailable;
+      this.demoButton.textContent = this.demoRunning ? 'Demo running' : this.demoHasRun ? 'Run demo again ↗' : 'Run demo ↗';
+    }
+  }
+
+  setPhase(phase) {
+    if (this.phase && this.phase.textContent !== phase) this.phase.textContent = phase;
+  }
+
+  setDemoAvailable(available, phase) {
+    this.demoAvailable = available;
+    if (!this.enabled) this.setPhase(phase);
+    this.updateStatus();
+  }
+
+  runDemo() {
+    if (!this.applyCode(DREAM_CHASER_DEMO)) return false;
+    this.activeKeys.clear();
+    this.demoRunning = true;
+    this.demoHasRun = true;
+    this.setEnabled(true);
+    this.setPhase('Leaving Gateway');
+    this.log('Dream Chaser demo started');
+    return true;
+  }
+
+  finishDemo(message) {
+    if (!this.demoRunning) return;
+    this.demoRunning = false;
+    this.setEnabled(false);
+    this.setPhase(message);
+    this.log(message);
   }
 
   clearOutput() {
@@ -232,6 +238,7 @@ export class StudentController {
     return {
       // Global (inertial) frame quantities.
       position: vecToPlain(this.satBody.position),
+      quaternion: { x: q.x, y: q.y, z: q.z, w: q.w },
       velocity: vecToPlain(worldVel),
       orientation: {
         roll: euler.z * radToDeg,
@@ -301,6 +308,7 @@ export class StudentController {
     // The controller "presses keys" instead of applying forces directly. Only
     // control keys are accepted; anything else is ignored. Returning no keys
     // (or an empty/invalid result) means "release everything" this frame.
+    if (typeof output.phase === 'string') this.setPhase(output.phase);
     this.activeKeys.clear();
     if (Array.isArray(output.keys)) {
       for (const raw of output.keys) {
