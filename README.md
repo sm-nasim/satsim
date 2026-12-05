@@ -37,7 +37,7 @@ SatSim provides a 3D environment for practicing spacecraft maneuvers and explori
 
 ### Dream Chaser autopilot demo
 
-Start the default scenario and open **Autopilot** in the lower-right corner. Select **Run demo** to undock from Gateway, fly one full circle around Dream Chaser, and return to the original docking zone. Watch the current flight phase in Autopilot or open **Flight log** to review the maneuvers. The **Program editor** contains the demo code and accepts your own JavaScript controller.
+Start the default scenario and open **Autopilot** in the lower-right corner. Select **Run demo** to undock from Gateway, fly over Dream Chaser and sweep beneath its nose, then return to the original docking zone. Watch the current flight phase in Autopilot or open **Flight log** to review the maneuvers. The **Program editor** contains the demo code and accepts your own JavaScript controller.
 
 ## Flight Controls
 

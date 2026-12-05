@@ -1,14 +1,20 @@
-export const DREAM_CHASER_DEMO = `// SatSim demo: Gateway departure, one circuit around Dream Chaser, and return.
+export const DREAM_CHASER_DEMO = `// SatSim demo: Fly over Dream Chaser, sweep underneath its nose, and return to Gateway.
 // This route uses the stock Gateway scenario and normal thruster commands.
-const orbitCenter = [-15, -7.6, 7];
-const orbitRadius = 6;
-const fullCircle = 2 * Math.PI;
-const orbitEntry = [orbitCenter[0] + orbitRadius, orbitCenter[1], orbitCenter[2]];
+const arcCenter = [-15, -4, 7];
+// Keep a low profile above and below the fuselage, with extra room at the nose.
+const arcHeight = 2.45;
+const noseReach = 5.85;
+const halfTurn = Math.PI;
+const arcEntry = [arcCenter[0], arcCenter[1] + arcHeight, arcCenter[2]];
+const arcExitHeight = arcCenter[1] - arcHeight;
 const route = [
   { name: 'Clearing Gateway', point: [0, -7.6, 5.5], speed: 0.8 },
-  { name: 'Approaching Dream Chaser', point: orbitEntry, speed: 1.1 },
-  { name: 'Circling Dream Chaser', point: orbitEntry, speed: 0.95, orbit: true },
-  { name: 'Returning to Gateway', point: [0, -7.6, 5.5], speed: 1.1 },
+  { name: 'Approaching Dream Chaser', point: [-9, -7.6, arcCenter[2]], speed: 1.1 },
+  { name: 'Climbing clear of Dream Chaser', point: [-9, arcEntry[1], arcCenter[2]], speed: 1.1 },
+  { name: 'Flying over Dream Chaser', point: arcEntry, speed: 1.0 },
+  { name: 'Sweeping down past Dream Chaser', point: arcEntry, speed: 0.75, verticalArc: true },
+  { name: 'Returning beneath Dream Chaser', point: [0, arcExitHeight, arcCenter[2]], speed: 1.1 },
+  { name: 'Returning to Gateway', point: [0, -7.6, 5.5], speed: 0.8 },
   { name: 'Lining up with the dock', point: [0, -4.15, 5.5], speed: 0.55 },
   { name: 'Final docking approach', point: [0, -3.0, 5.5], speed: 0.18 }
 ];
@@ -16,8 +22,8 @@ const route = [
 let leg = 0;
 let burnAxis = -1;
 let burnSign = 0;
-let previousOrbitAngle;
-let orbitProgress = 0;
+let previousArcAngle;
+let arcProgress = 0;
 const home = Math.SQRT1_2;
 
 function cross(a, b) {
@@ -66,29 +72,34 @@ function chooseTranslation(steering, engage) {
   return (burnSign > 0 ? ['a', 'e', 'w'] : ['d', 'q', 's'])[burnAxis];
 }
 
-function completedOrbit(current) {
-  const angle = Math.atan2(current[2] - orbitCenter[2], current[0] - orbitCenter[0]);
-  if (previousOrbitAngle !== undefined) {
-    // Unwrap the crossing at ±180° so the total measures a full circuit.
-    orbitProgress += (angle - previousOrbitAngle + 3 * Math.PI) % fullCircle - Math.PI;
+function completedArc(current) {
+  const y = (current[1] - arcCenter[1]) / arcHeight;
+  const z = (current[2] - arcCenter[2]) / noseReach;
+  const angle = Math.atan2(z, y);
+  if (previousArcAngle !== undefined) {
+    // Track progress in the vertical YZ plane across the ±180° boundary.
+    arcProgress += (angle - previousArcAngle + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
   }
-  previousOrbitAngle = angle;
-  return orbitProgress >= fullCircle;
+  previousArcAngle = angle;
+  return arcProgress >= halfTurn;
 }
 
-function orbitVelocity(current, speed) {
-  const x = current[0] - orbitCenter[0];
-  const z = current[2] - orbitCenter[2];
-  const radius = Math.hypot(x, z);
-  const angle = Math.atan2(z, x);
-  const radialX = Math.cos(angle);
-  const radialZ = Math.sin(angle);
-  const radialSpeed = Math.max(-0.45, Math.min(0.45, (orbitRadius - radius) * 0.7));
-  const tangentSpeed = Math.min(speed, 0.3 + 0.65 * (fullCircle - orbitProgress));
+function arcVelocity(current, speed) {
+  const y = (current[1] - arcCenter[1]) / arcHeight;
+  const z = (current[2] - arcCenter[2]) / noseReach;
+  const radius = Math.hypot(y, z);
+  const angle = Math.atan2(z, y);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const radialCorrection = Math.max(-0.16, Math.min(0.16, (1 - radius) * 0.8));
+  const tangentY = -arcHeight * sin;
+  const tangentZ = noseReach * cos;
+  const tangentSpeed = Math.min(speed - 0.19 * Math.abs(sin), 0.3 + 0.65 * (halfTurn - arcProgress));
+  const tangentScale = tangentSpeed / Math.hypot(tangentY, tangentZ);
   return [
-    radialX * radialSpeed - radialZ * tangentSpeed,
-    (orbitCenter[1] - current[1]) * 0.7,
-    radialZ * radialSpeed + radialX * tangentSpeed
+    (arcCenter[0] - current[0]) * 0.7,
+    arcHeight * cos * radialCorrection + tangentY * tangentScale,
+    noseReach * sin * radialCorrection + tangentZ * tangentScale
   ];
 }
 
@@ -100,8 +111,8 @@ function computeControl(state) {
   let error = target.point.map((value, i) => value - current[i]);
   let distance = Math.hypot(...error);
 
-  // Waypoints are stops. The circuit advances continuously until it covers 360°.
-  const legComplete = target.orbit ? completedOrbit(current) : distance < 0.14 && Math.hypot(...rates) < 0.09;
+  // The inspection arc stays continuous from above the vehicle to below it.
+  const legComplete = target.verticalArc ? completedArc(current) : distance < 0.14 && Math.hypot(...rates) < 0.09;
   if (leg < route.length - 1 && legComplete) {
     target = route[++leg];
     burnAxis = -1;
@@ -111,7 +122,7 @@ function computeControl(state) {
   }
 
   const speed = Math.min(target.speed, 0.85 * distance, Math.sqrt(0.2 * distance));
-  const desiredVelocity = target.orbit ? orbitVelocity(current, target.speed)
+  const desiredVelocity = target.verticalArc ? arcVelocity(current, target.speed)
     : error.map(component => distance > 0 ? speed * component / distance : 0);
   const velocityError = rates.map((rate, i) => desiredVelocity[i] - rate);
   const steering = toBody(velocityError, quaternion);
