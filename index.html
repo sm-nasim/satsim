@@ -545,7 +545,8 @@
       #controls-binding-list { grid-template-columns: minmax(0, 1fr); }
       #reset-controls-button { margin-inline-start: 0; }
     }
-    #distance-info { display: none; width: min(222px, calc(100vw - 2 * var(--hud-edge))); }
+    #distance-info { display: none; }
+    #distance-info dd { overflow-wrap: anywhere; }
     #controller-panel {
       position: relative; pointer-events: auto; width: min(405px, calc(100vw - 2 * var(--hud-edge)));
       flex-shrink: 1; max-height: 72vh; overflow: auto; z-index: 120; padding: 0; border-color: #397789;
@@ -686,6 +687,9 @@
       #left-info-panels { top: 104px; width: min(254px, calc(100vw - 104px)); }
       #right-info-panels { top: 116px; width: 82px; }
       #right-info-panels .hud-card { padding: 6px; font-size: 11px; }
+      #distance-info .hud-summary { flex-wrap: wrap; gap: 3px; }
+      #distance-info .hud-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+      #distance-info dd { font-size: 10px; }
       #right-bottom-panels { --bottom-panel-offset: 55px; }
     }
     canvas { display: block; }
@@ -964,13 +968,6 @@
           <div class="thruster-menu-note">Orange nozzles show thruster locations. Exhaust appears when a thruster fires. Uncheck a thruster to disable it.</div>
         </div>
       </div>
-      <div id="hull-info" class="hud-card screen-info-hidden">
-        <div class="hud-summary"><strong>Collision status</strong></div>
-        <div id="hull-status" class="hud-settings">Loading collision geometry...</div>
-        <div id="hull-count">Hull Count: 0</div>
-      </div>
-    </div>
-    <div id="right-bottom-panels">
       <section id="distance-info" class="hud-card">
         <div class="hud-summary"><strong>Nearest surface</strong><strong id="dist-nearest" class="hud-badge">--</strong></div>
         <div class="hud-unit">From spacecraft origin</div>
@@ -980,6 +977,13 @@
           <div><dt>Z+</dt><dd id="dist-z-pos">--</dd></div><div><dt>Z−</dt><dd id="dist-z-neg">--</dd></div>
         </dl>
       </section>
+      <div id="hull-info" class="hud-card screen-info-hidden">
+        <div class="hud-summary"><strong>Collision status</strong></div>
+        <div id="hull-status" class="hud-settings">Loading collision geometry...</div>
+        <div id="hull-count">Hull Count: 0</div>
+      </div>
+    </div>
+    <div id="right-bottom-panels">
       <section id="controller-panel" class="hud-card" aria-label="Autopilot">
         <header class="controller-menu-header" id="controller-menu-header">
           <button id="controller-menu-toggle" type="button" aria-expanded="false" aria-controls="controller-menu-body">AUTOPILOT</button>
