@@ -409,7 +409,12 @@
     .shortcut-guide dl > div + div { border-top: 1px solid var(--hud-border); }
     .shortcut-guide dt { color: var(--hud-text); font-weight: 650; }
     .shortcut-guide dd { margin: 1px 0 0; color: var(--hud-muted); overflow-wrap: anywhere; }
-    .attitude-display { display: flex; align-items: center; gap: 7px; margin-top: 5px; padding: 5px; background: #081923; border: 1px solid #275062; border-radius: 3px; }
+    .navball { margin-top: 5px; background: #081923; border: 1px solid #275062; border-radius: 4px; }
+    .navball > summary {
+      padding: 4px 7px; color: var(--hud-accent); cursor: pointer; font-size: 11px; font-weight: 700;
+    }
+    .navball[open] > summary { border-bottom: 1px solid #275062; }
+    .attitude-display { display: flex; align-items: center; gap: 7px; padding: 5px; }
     .attitude-ball {
       --pitch-step: 0.26px;
       position: relative; flex: 0 0 62px; height: 62px; border-radius: 50%;
@@ -464,9 +469,21 @@
     }
     .attitude-reference::before { right: 9px; border-right: 2px solid #ffd485; }
     .attitude-reference::after { left: 9px; border-left: 2px solid #ffd485; }
+    .navball-marker {
+      position: absolute; width: 11px; height: 11px; box-sizing: border-box;
+      left: var(--travel-x, 50%); top: var(--travel-y, 50%);
+      border: 2px solid #7dffde; border-radius: 50%; pointer-events: none;
+      transform: translate(-50%, -50%); filter: drop-shadow(0 0 2px #031a1a);
+    }
+    .navball-marker[data-direction="reverse"] {
+      border-radius: 1px; border-style: dashed; transform: translate(-50%, -50%) rotate(45deg);
+    }
     .attitude-readouts { flex: 1; min-width: 0; }
     .attitude-readouts .hud-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
     .attitude-readouts dd { font-size: 10px; overflow-wrap: anywhere; }
+    .navball-legend { display: flex; flex-wrap: wrap; gap: 2px 7px; margin-top: 4px; font-size: 10px; }
+    .navball-nose { color: #ffd485; }
+    #navball-travel { color: #7dffde; }
     .telemetry-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 5px; text-align: right; }
     .telemetry-table th { color: var(--hud-muted); font-size: 10px; font-weight: 550; }
     .telemetry-table th:first-child { width: 35%; text-align: left; }
@@ -824,42 +841,49 @@
               <span data-direction="z-" title="Thrust along spacecraft −Z">−Z</span>
             </div>
           </div>
-          <div class="attitude-display">
-            <div id="attitude-ball" class="attitude-ball" aria-hidden="true">
-              <div class="attitude-face">
-                <div class="attitude-bank">
-                  <div class="attitude-horizon">
-                    <span class="attitude-pitch-mark" style="--mark: 60; --length: 20px" data-label="60"></span>
-                    <span class="attitude-pitch-mark" style="--mark: 30; --length: 20px" data-label="30"></span>
-                    <span class="attitude-pitch-mark" style="--mark: 20"></span>
-                    <span class="attitude-pitch-mark" style="--mark: 10; --length: 9px"></span>
-                    <span class="attitude-pitch-mark" style="--mark: 0; --length: 100%"></span>
-                    <span class="attitude-pitch-mark" style="--mark: -10; --length: 9px"></span>
-                    <span class="attitude-pitch-mark" style="--mark: -20"></span>
-                    <span class="attitude-pitch-mark" style="--mark: -30; --length: 20px" data-label="30"></span>
-                    <span class="attitude-pitch-mark" style="--mark: -60; --length: 20px" data-label="60"></span>
+          <details class="navball" open>
+            <summary>Navball</summary>
+            <div class="attitude-display">
+              <div id="attitude-ball" class="attitude-ball" aria-hidden="true">
+                <div class="attitude-face">
+                  <div class="attitude-bank">
+                    <div class="attitude-horizon">
+                      <span class="attitude-pitch-mark" style="--mark: 60; --length: 20px" data-label="60"></span>
+                      <span class="attitude-pitch-mark" style="--mark: 30; --length: 20px" data-label="30"></span>
+                      <span class="attitude-pitch-mark" style="--mark: 20"></span>
+                      <span class="attitude-pitch-mark" style="--mark: 10; --length: 9px"></span>
+                      <span class="attitude-pitch-mark" style="--mark: 0; --length: 100%"></span>
+                      <span class="attitude-pitch-mark" style="--mark: -10; --length: 9px"></span>
+                      <span class="attitude-pitch-mark" style="--mark: -20"></span>
+                      <span class="attitude-pitch-mark" style="--mark: -30; --length: 20px" data-label="30"></span>
+                      <span class="attitude-pitch-mark" style="--mark: -60; --length: 20px" data-label="60"></span>
+                    </div>
                   </div>
                 </div>
+                <span class="attitude-bank-mark" style="--bank-angle: -60deg"></span>
+                <span class="attitude-bank-mark" style="--bank-angle: -30deg"></span>
+                <span class="attitude-bank-mark" style="--bank-angle: -15deg; --length: 3px"></span>
+                <span class="attitude-bank-mark"></span>
+                <span class="attitude-bank-mark" style="--bank-angle: 15deg; --length: 3px"></span>
+                <span class="attitude-bank-mark" style="--bank-angle: 30deg"></span>
+                <span class="attitude-bank-mark" style="--bank-angle: 60deg"></span>
+                <span class="attitude-bank-pointer"></span>
+                <span class="attitude-reference"></span>
+                <span id="navball-marker" class="navball-marker" hidden></span>
               </div>
-              <span class="attitude-bank-mark" style="--bank-angle: -60deg"></span>
-              <span class="attitude-bank-mark" style="--bank-angle: -30deg"></span>
-              <span class="attitude-bank-mark" style="--bank-angle: -15deg; --length: 3px"></span>
-              <span class="attitude-bank-mark"></span>
-              <span class="attitude-bank-mark" style="--bank-angle: 15deg; --length: 3px"></span>
-              <span class="attitude-bank-mark" style="--bank-angle: 30deg"></span>
-              <span class="attitude-bank-mark" style="--bank-angle: 60deg"></span>
-              <span class="attitude-bank-pointer"></span>
-              <span class="attitude-reference"></span>
+              <div class="attitude-readouts">
+                <dl class="hud-metrics">
+                  <div><dt>Roll</dt><dd id="roll-info">--</dd></div>
+                  <div><dt>Pitch</dt><dd id="pitch-info">--</dd></div>
+                  <div><dt>Yaw</dt><dd id="yaw-info">--</dd></div>
+                </dl>
+                <div class="navball-legend">
+                  <span class="navball-nose" title="Fixed gold spacecraft marker">Nose</span>
+                  <span id="navball-travel" title="The ring shows travel direction. The dashed diamond points opposite travel when the motion is behind the spacecraft.">Stationary</span>
+                </div>
+              </div>
             </div>
-            <div class="attitude-readouts">
-              <strong>Attitude</strong>
-              <dl class="hud-metrics">
-                <div><dt>Roll</dt><dd id="roll-info">--</dd></div>
-                <div><dt>Pitch</dt><dd id="pitch-info">--</dd></div>
-                <div><dt>Yaw</dt><dd id="yaw-info">--</dd></div>
-              </dl>
-            </div>
-          </div>
+          </details>
           <table class="telemetry-table" aria-label="Spacecraft telemetry by axis">
             <thead><tr><th scope="col">Telemetry</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr></thead>
             <tbody>
@@ -965,7 +989,7 @@
         </div>
         <div id="thruster-menu-body" style="display: none;">
           <div id="thruster-menu-list">Loading thrusters...</div>
-          <div class="thruster-menu-note">Orange nozzles show thruster locations. Exhaust appears when a thruster fires. Uncheck a thruster to disable it.</div>
+          <div class="thruster-menu-note">Exhaust leaves the wide end of each nozzle. Thruster activity shows the force in the opposite direction. Uncheck a thruster to disable it.</div>
         </div>
       </div>
       <section id="distance-info" class="hud-card">
@@ -1044,11 +1068,13 @@
       "./controller.js": "./controller.js?v=demo-replay",
       "./demoAutopilot.js": "./demoAutopilot.js?v=demo-replay",
       "./ScreenInfo.js": "./ScreenInfo.js?v=compact-instruments",
-      "./hudUpdater.js": "./hudUpdater.js?v=compact-attitude",
+      "./hudUpdater.js": "./hudUpdater.js?v=navball",
       "./soundManager.js": "./soundManager.js?v=idle-audio",
+      "./trainingModels.js": "./trainingModels.js?v=training-example",
+      "./thrusterEffects.js": "./thrusterEffects.js?v=training-example",
       "./spacecraftManager.js": "./spacecraftManager.js?v=startup-1",
-      "./environmentSetup.js": "./environmentSetup.js?v=lightweight-startup",
-      "./inspectionVehicle.js": "./inspectionVehicle.js?v=lightweight-startup",
+      "./environmentSetup.js": "./environmentSetup.js?v=dream-chaser-shadows",
+      "./inspectionVehicle.js": "./inspectionVehicle.js?v=dream-chaser-shadows",
       "./convexHullCollision.js": "./convexHullCollision.js?v=startup-1",
       "./hullManager.js": "./hullManager.js?v=flight-demo",
       "./dockingManager.js": "./dockingManager.js?v=startup-1",
@@ -1352,7 +1378,7 @@
     });
     
     const launchStatus = document.getElementById('launch-status');
-    const simulationModule = './simulation.js?v=lightweight-startup';
+    const simulationModule = './simulation.js?v=training-example';
     window.addEventListener('load', () => {
       if (startSimulationButton.disabled) return;
       const preload = document.createElement('link');

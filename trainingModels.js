@@ -1,14 +1,42 @@
 import * as THREE from 'three';
 
+// BoxGeometry orders its material groups +X, −X, +Y, −Y, +Z, −Z.
+// These labels are part of the hull finish and add no collision geometry.
+function trainingHullMaterials() {
+  const faces = [
+    ['+X LEFT', '#9a3a37'], ['−X RIGHT', '#126d75'],
+    ['+Y UP', '#376648'], ['−Y DOWN', '#605746'],
+    ['+Z FORWARD', '#234e7a'], ['−Z AFT', '#475563']
+  ];
+  return faces.map(([label, color]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const paint = canvas.getContext('2d');
+    paint.fillStyle = '#dde8ee';
+    paint.fillRect(0, 0, 256, 256);
+    paint.fillStyle = color;
+    paint.fillRect(0, 27, 256, 34);
+    paint.fillStyle = '#ffffff';
+    paint.font = 'bold 20px system-ui, sans-serif';
+    paint.textAlign = 'center';
+    paint.textBaseline = 'middle';
+    paint.fillText(label, 128, 44);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({
+      map, emissive: 0x252d36, metalness: 0.18, roughness: 0.55
+    });
+  });
+}
+
 export function createTrainingSpacecraft() {
   const craft = new THREE.Group();
   craft.name = 'Training spacecraft';
 
   const frame = new THREE.MeshStandardMaterial({ color: 0x586c80, metalness: 0.4, roughness: 0.5 });
-  const shell = new THREE.MeshStandardMaterial({ color: 0xdde8ee, emissive: 0x252d36, metalness: 0.18, roughness: 0.55 });
   const solar = new THREE.MeshStandardMaterial({ color: 0x235486, emissive: 0x101c2e, roughness: 0.45 });
   const rail = new THREE.MeshStandardMaterial({ color: 0xcdab63, metalness: 0.38, roughness: 0.5 });
-  craft.add(new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.78, 0.78), shell));
+  craft.add(new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.78, 0.78), trainingHullMaterials()));
 
   // Each face has four mounts at the tangential coordinates in config.json.
   const mountGeometry = new THREE.BoxGeometry(0.115, 0.09, 0.115);

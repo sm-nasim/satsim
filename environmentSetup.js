@@ -40,7 +40,8 @@ export function setupLighting(scene, shadowMapSize = 2048) {
 
   // Use the shadow resolution selected by the simulator's graphics mode.
   const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
-  dirLight.position.set(-10, -2, -1);
+  // Keep the sun angle while placing Dream Chaser in front of its shadow camera.
+  dirLight.position.set(-30, -6, -3);
   dirLight.castShadow = true;
   dirLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
   dirLight.shadow.camera.near = 0.5;

@@ -2,6 +2,10 @@
 
 import * as THREE from 'three';
 
+const attitudeOrientation = new THREE.Quaternion();
+const attitudeEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const bodyVelocity = new THREE.Vector3();
+
 // UI elements cache to avoid repeated DOM queries
 const uiElements = {
   statusPanel: null,
@@ -9,6 +13,8 @@ const uiElements = {
   velocityInfo: null,
   angularVelocityInfo: null,
   attitudeBall: null,
+  navballMarker: null,
+  navballTravel: null,
   attitudeValues: {},
   firingThrusterCount: null,
   thrustIndicators: [],
@@ -45,6 +51,8 @@ export function initializeUI() {
   uiElements.velocityInfo = document.querySelectorAll('#velocity-info td');
   uiElements.angularVelocityInfo = document.querySelectorAll('#angular-velocity-info td');
   uiElements.attitudeBall = document.getElementById('attitude-ball');
+  uiElements.navballMarker = document.getElementById('navball-marker');
+  uiElements.navballTravel = document.getElementById('navball-travel');
   for (const angle of ['roll', 'pitch', 'yaw']) {
     uiElements.attitudeValues[angle] = document.getElementById(`${angle}-info`);
   }
@@ -169,8 +177,8 @@ function updateUnifiedHUD(satBody, isPaused, cameraSystem, fineControlMode, isDo
   
   const p = satBody.position, v = satBody.velocity, av = satBody.angularVelocity;
   const q = satBody.quaternion;
-  const euler = new THREE.Euler().setFromQuaternion(
-    new THREE.Quaternion(q.x, q.y, q.z, q.w), 'YXZ');
+  attitudeOrientation.set(q.x, q.y, q.z, q.w);
+  const euler = attitudeEuler.setFromQuaternion(attitudeOrientation);
   const rpy = {
     roll: THREE.MathUtils.radToDeg(euler.z),
     pitch: THREE.MathUtils.radToDeg(euler.x),
@@ -192,6 +200,7 @@ function updateUnifiedHUD(satBody, isPaused, cameraSystem, fineControlMode, isDo
   }
   uiElements.attitudeBall.style.setProperty('--attitude-roll', `${-rpy.roll}deg`);
   uiElements.attitudeBall.style.setProperty('--attitude-pitch', String(rpy.pitch));
+  updateNavballTravel(v, attitudeOrientation);
   
   // Update status info
   if (uiElements.statusInfo) {
@@ -209,6 +218,33 @@ function updateUnifiedHUD(satBody, isPaused, cameraSystem, fineControlMode, isDo
     uiElements.fineControlInfo.textContent = fineControlText;
     uiElements.fineControlInfo.style.color = fineControlColor;
   }
+}
+
+function updateNavballTravel(velocity, orientation) {
+  const marker = uiElements.navballMarker;
+  const legend = uiElements.navballTravel;
+  bodyVelocity.set(velocity.x, velocity.y, velocity.z);
+  if (bodyVelocity.lengthSq() < 0.005 ** 2) {
+    marker.hidden = true;
+    if (legend.textContent !== 'Stationary') legend.textContent = 'Stationary';
+    return;
+  }
+
+  bodyVelocity.applyQuaternion(orientation.invert());
+  const { x, y, z } = bodyVelocity;
+  const radial = Math.hypot(x, y);
+  const offNose = Math.atan2(radial, z);
+  const reverse = z < 0;
+  // Look down body +Z with +Y up. +X appears on the left of the dial.
+  // For the rear hemisphere, project the opposite direction as a dashed marker.
+  const angle = reverse ? Math.PI - offNose : offNose;
+  const projection = radial > 0 ? (reverse ? -1 : 1) * (36 * angle / (Math.PI / 2)) / radial : 0;
+  marker.style.setProperty('--travel-x', `${50 - x * projection}%`);
+  marker.style.setProperty('--travel-y', `${50 - y * projection}%`);
+  marker.dataset.direction = reverse ? 'reverse' : 'forward';
+  marker.hidden = false;
+  const label = `${reverse ? 'Opposite travel' : 'Travel'} · ${Math.round(THREE.MathUtils.radToDeg(offNose))}° off nose`;
+  if (legend.textContent !== label) legend.textContent = label;
 }
 
 /**

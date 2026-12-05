@@ -6,11 +6,12 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 // NEW: Import STLExporter
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { ModelTab } from './model-tab.js';
-import { ThrustersTab } from './thrusters-tab.js';
+import { ThrustersTab } from './thrusters-tab.js?v=training-example';
 import { CamerasTab } from './cameras-tab.js';
 import { AttitudeTab } from './attitude-tab.js';
 import { LightsTab } from './lights-tab.js';
 import { importEditorConfiguration, exportEditorConfiguration } from './configuration-format.js';
+import { createTrainingSpacecraft } from '../trainingModels.js?v=training-example';
 
 // Global variables
 let scene, camera, renderer, controls;
@@ -213,12 +214,73 @@ function init() {
     
     // Setup event listeners
     setupEventListeners();
+    if (new URLSearchParams(location.search).get('example') === 'training') loadTrainingExample();
     
     // Start animation loop
     animate();
     
     // Handle window resize
     window.addEventListener('resize', onWindowResize, false);
+}
+
+function applyEditorConfiguration(transformedData) {
+    Object.assign(spacecraftData, transformedData);
+
+    // Update all UI elements with the transformed data
+    const props = spacecraftData.spacecraftProperties;
+    document.getElementById('spacecraft-name').value = props.name;
+    document.getElementById('spacecraft-description').value = props.description;
+    document.getElementById('dry-mass').value = props.dryMass;
+    document.getElementById('fuel-mass').value = props.fuelMass;
+    document.getElementById('max-fuel-mass').value = props.maxFuelMass;
+    document.getElementById('inertia-xx').value = props.inertia.x;
+    document.getElementById('inertia-yy').value = props.inertia.y;
+    document.getElementById('inertia-zz').value = props.inertia.z;
+
+    const cg = props.centerOfMass || { x: 0, y: 0, z: 0 };
+    document.getElementById('cg-x').value = cg.x;
+    document.getElementById('cg-y').value = cg.y;
+    document.getElementById('cg-z').value = cg.z;
+    if (cgVisualizer) cgVisualizer.position.set(cg.x, cg.y, cg.z);
+
+    // Reload all tabs
+    modelTab.loadFromData(spacecraftData);
+    if (spacecraftData.model.scale) {
+        const scale = spacecraftData.model.scale.x;
+        document.getElementById('enable-scale').checked = scale !== 1;
+        document.getElementById('model-scale').value = scale;
+    }
+    thrustersTab.loadFromData(spacecraftData);
+    camerasTab.loadFromData(spacecraftData);
+    attitudeTab.loadFromData(spacecraftData);
+    lightsTab.loadFromData(spacecraftData);
+}
+
+async function loadTrainingExample() {
+    try {
+        const response = await fetch('../config.json');
+        if (!response.ok) throw new Error(`Configuration request failed (${response.status}).`);
+        if (spacecraftModel || spacecraftData.editorFormatVersion === 2) return;
+        const data = importEditorConfiguration(await response.json());
+        data.spacecraftProperties.name = 'SatSim training spacecraft';
+        data.spacecraftProperties.description = 'The default SatSim craft with its flight systems.';
+        data.thrusters.thrusters.forEach((thruster, index) => {
+            thruster.id ??= index;
+            thruster.name ??= `Thruster ${index + 1}`;
+            thruster.autoBind ??= true;
+            if (thruster.autoBind) thruster.keybind = thrustersTab.autoBindThruster(thruster);
+        });
+        spacecraftModel = createTrainingSpacecraft();
+        scene.add(spacecraftModel);
+        modelTab.setModel(spacecraftModel);
+        applyEditorConfiguration(data);
+        camera.position.set(1.65, 1.1, 1.85);
+        controls.target.set(0, 0, 0);
+        controls.update();
+        showNotification('Training example loaded.');
+    } catch (error) {
+        showNotification(`Could not load the training example. ${error.message}`, 'error');
+    }
 }
 
 // Setup event listeners
@@ -292,37 +354,7 @@ function setupEventListeners() {
             try {
                 let importedData = JSON.parse(event.target.result);
                 
-                const transformedData = importEditorConfiguration(importedData);
-                Object.assign(spacecraftData, transformedData);
-
-                // Update all UI elements with the transformed data
-                const props = spacecraftData.spacecraftProperties;
-                document.getElementById('spacecraft-name').value = props.name;
-                document.getElementById('spacecraft-description').value = props.description;
-                document.getElementById('dry-mass').value = props.dryMass;
-                document.getElementById('fuel-mass').value = props.fuelMass;
-                document.getElementById('max-fuel-mass').value = props.maxFuelMass;
-                document.getElementById('inertia-xx').value = props.inertia.x;
-                document.getElementById('inertia-yy').value = props.inertia.y;
-                document.getElementById('inertia-zz').value = props.inertia.z;
-                
-                const cg = props.centerOfMass || { x: 0, y: 0, z: 0 };
-                document.getElementById('cg-x').value = cg.x;
-                document.getElementById('cg-y').value = cg.y;
-                document.getElementById('cg-z').value = cg.z;
-                if (cgVisualizer) cgVisualizer.position.set(cg.x, cg.y, cg.z);
-                
-                // Reload all tabs
-                modelTab.loadFromData(spacecraftData);
-                if (spacecraftData.model.scale) {
-                    const scale = spacecraftData.model.scale.x;
-                    document.getElementById('enable-scale').checked = scale !== 1;
-                    document.getElementById('model-scale').value = scale;
-                }
-                thrustersTab.loadFromData(spacecraftData);
-                camerasTab.loadFromData(spacecraftData);
-                attitudeTab.loadFromData(spacecraftData);
-                lightsTab.loadFromData(spacecraftData);
+                applyEditorConfiguration(importEditorConfiguration(importedData));
                 
                 showNotification(`Configuration "${file.name}" imported successfully!`);
             } catch (error) {
@@ -567,37 +599,7 @@ function setupEventListeners() {
                     try {
                         let importedData = JSON.parse(e.target.result);
                         
-                        const transformedData = importEditorConfiguration(importedData);
-                        Object.assign(spacecraftData, transformedData);
-
-                        // Update all UI elements with the transformed data
-                        const props = spacecraftData.spacecraftProperties;
-                        document.getElementById('spacecraft-name').value = props.name;
-                        document.getElementById('spacecraft-description').value = props.description;
-                        document.getElementById('dry-mass').value = props.dryMass;
-                        document.getElementById('fuel-mass').value = props.fuelMass;
-                        document.getElementById('max-fuel-mass').value = props.maxFuelMass;
-                        document.getElementById('inertia-xx').value = props.inertia.x;
-                        document.getElementById('inertia-yy').value = props.inertia.y;
-                        document.getElementById('inertia-zz').value = props.inertia.z;
-                        
-                        const cg = props.centerOfMass || { x: 0, y: 0, z: 0 };
-                        document.getElementById('cg-x').value = cg.x;
-                        document.getElementById('cg-y').value = cg.y;
-                        document.getElementById('cg-z').value = cg.z;
-                        if (cgVisualizer) cgVisualizer.position.set(cg.x, cg.y, cg.z);
-                        
-                        // Reload all tabs
-                        modelTab.loadFromData(spacecraftData);
-                        if (spacecraftData.model.scale) {
-                            const scale = spacecraftData.model.scale.x;
-                            document.getElementById('enable-scale').checked = scale !== 1;
-                            document.getElementById('model-scale').value = scale;
-                        }
-                        thrustersTab.loadFromData(spacecraftData);
-                        camerasTab.loadFromData(spacecraftData);
-                        attitudeTab.loadFromData(spacecraftData);
-                        lightsTab.loadFromData(spacecraftData);
+                        applyEditorConfiguration(importEditorConfiguration(importedData));
                         
                         showNotification('Configuration imported successfully!');
                     } catch (error) {

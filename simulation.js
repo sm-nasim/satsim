@@ -267,7 +267,7 @@ export function startSimulation() {
       // Load the second (static) spacecraft + its docking port
       dockingManager.loadSecondSpacecraft();
 
-      return main(config, !modelFile);
+      return main(config);
     };
     return new Promise((resolve, reject) => {
       loadSpacecraft(modelFile, scene, world, rotation, centroidModel, modelProperties, (body, mesh) => {
@@ -863,7 +863,7 @@ export function startSimulation() {
     missionClock.reset();
   }
 
-  async function main(config, trainingCraft) {
+  async function main(config) {
     initializeUI();
     screenInfo = new ScreenInfo({ onDistanceChange: visible => {
       showDistanceInfo = visible;
@@ -952,8 +952,7 @@ export function startSimulation() {
       const centerOfMassOffset = satBody.centerOfMassOffset || {x: 0, y: 0, z: 0};
       
       // Initialize all systems with the combined configuration
-      const createNozzle = (position, direction) => createThrusterVisual(position, direction, trainingCraft);
-      thrusters = await initializeThrustersWithConfig(config.thrusters, CANNON, satMesh, keyToThrusterIndices, createNozzle, centerOfMassOffset);
+      thrusters = await initializeThrustersWithConfig(config.thrusters, CANNON, satMesh, keyToThrusterIndices, createThrusterVisual, centerOfMassOffset);
       window.thrusters = thrusters;
       initializeThrusterMenu();
       initializeControllerMenu();

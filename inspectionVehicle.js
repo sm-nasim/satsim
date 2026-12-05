@@ -78,7 +78,7 @@ async function loadDetailedInspectionVehicle(scene, world) {
     await addReferenceMarkings(spaceplane, model);
   }
   vehicle.add(model);
-  const fill = new THREE.PointLight(0xffffff, 45, 12);
+  const fill = new THREE.PointLight(0xffffff, 18, 12);
   fill.position.set(4, 5, 2);
   vehicle.add(fill);
   addCollisionOverlay(vehicle, body);
@@ -576,7 +576,7 @@ function addBuiltInInspectionVehicle(scene, world) {
   addCargoModule(vehicle, addStructure);
 
   // Fill the side visible from the default flight start for close inspection.
-  const inspectionFill = new THREE.PointLight(0xffffff, 45, 12);
+  const inspectionFill = new THREE.PointLight(0xffffff, 18, 12);
   inspectionFill.position.set(4, 5, 2);
   vehicle.add(inspectionFill);
 

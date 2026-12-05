@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FeatureManager } from './featureManager.js';
 import { CONTROL_COMMANDS } from '../controlBindings.js';
+import { createThrusterNozzle } from '../thrusterNozzle.js';
 
 // Auto-binding tolerances
 const TRANSLATION_ANGLE_DEGREES = 90-15;
@@ -52,21 +53,9 @@ export class ThrustersTab extends FeatureManager {
     
     createThrusterVisual(pos, dir) {
         const group = new THREE.Group();
-        const cone = new THREE.ConeGeometry(0.15/5, 0.4/5, 8); // radius, height, n-sides
-        const mat = new THREE.MeshStandardMaterial({
-            color: 0xff5500, 
-            emissive: 0x000000, 
-            metalness: 0.1, 
-            roughness: 0.8
-        });
-        const mesh = new THREE.Mesh(cone, mat);
-        mesh.position.copy(pos);
-        const q = new THREE.Quaternion();
-        q.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dir.x,dir.y,dir.z));
-        mesh.quaternion.copy(q);
-        mesh.rotateX(Math.PI);
+        const mesh = createThrusterNozzle(pos, dir);
         group.add(mesh);
-        return {group, material:mat, mesh:mesh};
+        return { group, material: mesh.material, mesh };
     }
     
     // Highlight a thruster visual
@@ -84,7 +73,7 @@ export class ThrustersTab extends FeatureManager {
         if (index < 0 || index >= this.visuals.length) return;
         const visual = this.visuals[index];
         if (visual && visual.material) {
-            visual.material.emissive.setHex(0x000000); // Turn off glow
+            visual.material.emissive.setHex(visual.material.userData.idleEmissive);
             visual.material.emissiveIntensity = 1.0;
         }
     }
@@ -175,7 +164,7 @@ export class ThrustersTab extends FeatureManager {
         this.activeThrusters.delete(index);
         const visual = this.visuals[index];
         if (visual) {
-            visual.material.emissive.setHex(0x000000); // Turn off glow when inactive
+            visual.material.emissive.setHex(visual.material.userData.idleEmissive);
         }
     }
     
@@ -363,17 +352,17 @@ export class ThrustersTab extends FeatureManager {
                             onchange="thrustersTab.updateFeature(${index}, 'position.2', this.value)">
                     </div>
                     <div class="control-group">
-                        <label>Direction X:</label>
+                        <label>Force direction X:</label>
                         <input type="number" value="${thruster.direction[0]}" step="0.1" 
                             onchange="thrustersTab.updateFeature(${index}, 'direction.0', this.value)">
                     </div>
                     <div class="control-group">
-                        <label>Direction Y:</label>
+                        <label>Force direction Y:</label>
                         <input type="number" value="${thruster.direction[1]}" step="0.1" 
                             onchange="thrustersTab.updateFeature(${index}, 'direction.1', this.value)">
                     </div>
                     <div class="control-group">
-                        <label>Direction Z:</label>
+                        <label>Force direction Z:</label>
                         <input type="number" value="${thruster.direction[2]}" step="0.1" 
                             onchange="thrustersTab.updateFeature(${index}, 'direction.2', this.value)">
                     </div>
