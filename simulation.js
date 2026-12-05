@@ -51,15 +51,9 @@ import {
   saveBindings,
   validateBindings
 } from './controlBindings.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
-
 export function startSimulation() {
   const CONVEX_HULLS_PATH = 'convex-hulls.json';
+  const ssaoEnabled = window.graphicsSettings?.ssaoEnabled === true;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000011);
@@ -69,13 +63,13 @@ export function startSimulation() {
   ]);
   scene.background = skybox;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft, smoother shadows
   renderer.outputColorSpace = THREE.SRGBColorSpace; // Better color output
   function resizeRenderer() {
     const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;
-    const pixelBudget = 2500000;
+    const pixelBudget = ssaoEnabled ? 2500000 : 1300000;
     const scale = Math.sqrt(pixelBudget / Math.max(1, width * height));
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, scale));
     renderer.setSize(width, height);
@@ -102,6 +96,7 @@ export function startSimulation() {
   let collisionHullsVisible = false;
   addInspectionVehicle(scene, world).then(vehicle => {
     inspectionVehicle = vehicle;
+    renderer.shadowMap.needsUpdate = true;
     setInspectionCollisionVisibility(vehicle, collisionHullsVisible);
     updateDemoAvailability();
   });
@@ -113,6 +108,7 @@ export function startSimulation() {
   let defaultProperties = null;
   let controlBindings = loadBindings();
   let pendingBindingActionId = null;
+  const controlsPanel = document.getElementById('controls-panel');
   
   let showDistanceInfo = false;
   let raycaster = new THREE.Raycaster();
@@ -148,8 +144,7 @@ export function startSimulation() {
   soundManager = new SoundManager();
 
   async function initializeDefaultSpacecraft() {
-    const config = await getConfiguration();
-    const modelData = await getSpacecraftModel();
+    const [config, modelData] = await Promise.all([getConfiguration(), getSpacecraftModel()]);
     const modelFile = modelData.file;
     
     // Use centroiding only for default model, not for uploaded models
@@ -284,9 +279,10 @@ export function startSimulation() {
   // Static environment (space station, lights, eye chart) now lives in environmentSetup.js
   loadSpaceStation(scene, loadedStation => {
     station = loadedStation;
+    renderer.shadowMap.needsUpdate = true;
     updateDemoAvailability();
   });
-  setupLighting(scene);
+  setupLighting(scene, ssaoEnabled ? 2048 : 1024);
   addEyeChart(scene);
 
   let thrusters = [];
@@ -470,9 +466,12 @@ export function startSimulation() {
   }
 
   function renderControlsPanel() {
-    const list = document.getElementById('controls-binding-list');
-    if (!list) return;
-    list.innerHTML = '';
+    const focusedAction = document.activeElement?.dataset.actionId;
+    const groups = {};
+    for (const group of controlsPanel.querySelectorAll('[data-control-group]')) {
+      groups[group.dataset.controlGroup] = group;
+      group.replaceChildren();
+    }
 
     CONTROL_ACTIONS.forEach(action => {
       const row = document.createElement('div');
@@ -484,10 +483,10 @@ export function startSimulation() {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.actionId = action.id;
-      button.textContent = pendingBindingActionId === action.id
-        ? 'Press a key...'
-        : formatPhysicalKey(controlBindings[action.id]);
-      button.classList.toggle('listening', pendingBindingActionId === action.id);
+      const listening = pendingBindingActionId === action.id;
+      button.textContent = listening ? 'Press a key…' : formatPhysicalKey(controlBindings[action.id]);
+      button.setAttribute('aria-label', `${action.label}: ${button.textContent}`);
+      button.classList.toggle('listening', listening);
       button.addEventListener('click', () => {
         pendingBindingActionId = action.id;
         setControlsMessage(`Choose a new key for ${action.label}. Press Escape to cancel.`);
@@ -496,7 +495,8 @@ export function startSimulation() {
 
       row.appendChild(label);
       row.appendChild(button);
-      list.appendChild(row);
+      groups[action.group].appendChild(row);
+      if (focusedAction === action.id) button.focus({ preventScroll: true });
     });
 
     updateControlInstructions();
@@ -509,27 +509,30 @@ export function startSimulation() {
     const exportButton = document.getElementById('export-controls-button');
     const importButton = document.getElementById('import-controls-button');
     const importInput = document.getElementById('import-controls-file');
-    const panel = document.getElementById('controls-panel');
-    const backdrop = document.getElementById('controls-backdrop');
-    if (!openButton || !closeButton || !resetButton || !exportButton || !importButton || !importInput || !panel || !backdrop) return;
+    if (!openButton || !closeButton || !resetButton || !exportButton || !importButton || !importInput || !controlsPanel) return;
 
-    const closePanel = () => {
+    controlsPanel.addEventListener('close', () => {
       pendingBindingActionId = null;
-      panel.style.display = 'none';
-      backdrop.style.display = 'none';
       document.body.classList.remove('controls-modal-open');
       renderControlsPanel();
-    };
+    });
 
     openButton.addEventListener('click', () => {
-      document.body.classList.add('controls-modal-open');
-      backdrop.style.display = 'block';
-      panel.style.display = 'block';
-      setControlsMessage('Click a key assignment to change it.');
+      clearManualControlState();
+      setControlsMessage('');
       renderControlsPanel();
+      controlsPanel.showModal();
+      document.body.classList.add('controls-modal-open');
     });
-    closeButton.addEventListener('click', closePanel);
-    backdrop.addEventListener('click', closePanel);
+    closeButton.addEventListener('click', () => controlsPanel.close());
+    controlsPanel.addEventListener('click', event => {
+      if (event.target !== controlsPanel) return;
+      const bounds = controlsPanel.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) {
+        controlsPanel.close();
+      }
+    });
     resetButton.addEventListener('click', () => {
       controlBindings = getDefaultBindings();
       pendingBindingActionId = null;
@@ -637,7 +640,10 @@ export function startSimulation() {
   }
 
   document.addEventListener('keydown', e => {
-    if (capturePendingBinding(e)) return;
+    if (controlsPanel?.open) {
+      capturePendingBinding(e);
+      return;
+    }
 
     if (e.key === 'CapsLock') {
       fineControlMode = !fineControlMode;
@@ -970,40 +976,43 @@ export function startSimulation() {
       else console.log('No attitude control systems loaded, using thrusters only');
       
       console.log('Simulation initialized successfully');
-      document.getElementById('hull-status').textContent = 'Spacecraft Loaded';
     } catch (error) {
       console.error('Error during initialization:', error);
       throw error;
     }
 
-    // Set up ambient occlusion (SSAO) post-processing following the official
-    // three.js pattern: RenderPass (scene->buffer) -> SSAOPass (occlusion) ->
-    // OutputPass (final sRGB conversion). All three are required.
-    // Only initialize if SSAO is enabled in graphics settings.
-    const ssaoEnabled = window.graphicsSettings && window.graphicsSettings.ssaoEnabled !== false;
-    
-    if (ssaoEnabled) {
-      composer = new EffectComposer(renderer);
-      composer.addPass(new RenderPass(scene, camSys.getCamera()));
-      const ssaoPass = new SSAOPass(scene, camSys.getCamera(), window.innerWidth, window.innerHeight);
-      // Tuned for the spacecraft's metric scale (model is a few meters across).
-      ssaoPass.kernelRadius = 0.5;
-      ssaoPass.minDistance = 0.001;
-      ssaoPass.maxDistance = 0.05;
-      composer.addPass(ssaoPass);
-      composer.addPass(new OutputPass());
-      fxaaPass = new ShaderPass(FXAAShader);
-      const pixelRatio = renderer.getPixelRatio();
-      fxaaPass.material.uniforms.resolution.value.set(
-        1 / (window.innerWidth * pixelRatio), 1 / (window.innerHeight * pixelRatio)
-      );
-      composer.addPass(fxaaPass);
-      console.log('SSAO enabled');
-    } else {
-      console.log('Rendering directly with WebGL anti-aliasing');
-    }
-
+    // Start with the direct renderer, even when ambient shadows are requested.
     animate();
+    if (ssaoEnabled) {
+      initializeAmbientShadows().catch(error => console.warn('Ambient shadows could not be loaded:', error));
+    }
+  }
+
+  async function initializeAmbientShadows() {
+    const [{ EffectComposer }, { RenderPass }, { SSAOPass }, { ShaderPass }, { OutputPass }, { FXAAShader }] =
+      await Promise.all([
+        import('three/addons/postprocessing/EffectComposer.js'),
+        import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/SSAOPass.js'),
+        import('three/addons/postprocessing/ShaderPass.js'),
+        import('three/addons/postprocessing/OutputPass.js'),
+        import('three/addons/shaders/FXAAShader.js')
+      ]);
+    const camera = camSys.getCamera();
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const postProcessing = new EffectComposer(renderer);
+    postProcessing.addPass(new RenderPass(scene, camera));
+    const ssaoPass = new SSAOPass(scene, camera, size.x, size.y);
+    ssaoPass.kernelRadius = 0.5;
+    ssaoPass.minDistance = 0.001;
+    ssaoPass.maxDistance = 0.05;
+    postProcessing.addPass(ssaoPass);
+    postProcessing.addPass(new OutputPass());
+    const antialiasing = new ShaderPass(FXAAShader);
+    antialiasing.material.uniforms.resolution.value.set(1 / size.x, 1 / size.y);
+    postProcessing.addPass(antialiasing);
+    fxaaPass = antialiasing;
+    composer = postProcessing;
   }
 
   const clock = new THREE.Clock();
@@ -1019,13 +1028,14 @@ export function startSimulation() {
     // FPS limiting - only update at target FPS
     const currentTime = performance.now();
     const elapsed = currentTime - lastFrameTime;
+    const frameDuration = paused ? FRAME_DURATION * 2 : FRAME_DURATION;
     
-    if (elapsed < FRAME_DURATION) {
+    if (elapsed < frameDuration) {
       return; // Skip this frame if not enough time has passed
     }
     
     // Update last frame time, accounting for any excess to maintain steady frame rate
-    lastFrameTime = currentTime - (elapsed % FRAME_DURATION);
+    lastFrameTime = currentTime - (elapsed % frameDuration);
     
     const dt = clock.getDelta();
 

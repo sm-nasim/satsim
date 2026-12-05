@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>6DOF Satellite Simulator</title>
+  <title>SatSim- Iowa State</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/satsim-icon.png" />
   <style>
     body { margin: 0; overflow: hidden; font-family: monospace; }
     
@@ -245,9 +246,16 @@
       gap: 7px;
       pointer-events: none;
     }
-    #left-info-panels { top: 62px; left: var(--hud-edge); bottom: var(--hud-edge); width: min(294px, calc(100vw - 2 * var(--hud-edge))); }
+    #left-info-panels {
+      top: 48px; left: var(--hud-edge); bottom: var(--hud-edge);
+      width: min(254px, calc(100vw - 2 * var(--hud-edge))); gap: 5px;
+    }
     #right-info-panels { top: var(--hud-edge); right: var(--hud-edge); width: min(190px, 35vw); }
-    #right-bottom-panels { right: var(--hud-edge); bottom: var(--hud-edge); align-items: flex-end; }
+    #right-bottom-panels {
+      --bottom-panel-offset: var(--hud-edge);
+      right: var(--hud-edge); bottom: var(--bottom-panel-offset); align-items: flex-end;
+      max-height: calc(100dvh - var(--bottom-panel-offset) - 16px);
+    }
     .hud-card {
       box-sizing: border-box;
       padding: 8px 10px;
@@ -258,12 +266,28 @@
       box-shadow: 0 5px 20px #03091165, inset 0 1px #7fffee24;
       flex-shrink: 0;
     }
-    #docking-info-section { border-top: 2px solid #69ffdd; }
-    #status-panel { border-top: 2px solid #51c1f4; }
+    #docking-info-section, #status-panel { border-top: 2px solid var(--panel-accent); }
+    #docking-info-section { --panel-accent: #69ffdd; }
+    #status-panel {
+      --panel-accent: #51c1f4;
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow: auto;
+    }
+    #status-panel:not(:has(> .status-section:not(.screen-info-hidden))) { display: none; }
     .hud-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .hud-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; }
-    .docking-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .docking-target strong { display: block; margin-top: 2px; font-size: 15px; }
+    #flight-info-section { container-type: inline-size; }
+    #flight-info-section > .hud-summary { gap: 5px; }
+    #flight-info-section > .hud-summary .hud-title {
+      font-size: clamp(8px, 5.1cqi, 12px);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    #status-info { flex: none; font-size: clamp(8px, 4.8cqi, 11px); padding-inline: 5px; }
+    .docking-target { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+    .docking-target .hud-title { font-size: 10px; }
+    .docking-target strong { display: block; margin-top: 2px; font-size: 14px; }
     .hud-badge {
       color: var(--hud-accent);
       background: #123449;
@@ -277,15 +301,31 @@
     #docking-status[data-state="approach"], #status-info[data-state="paused"] { background: #42331c; color: #ffd691; }
     .hud-badge[data-state]::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 2px; }
     #docking-status[data-state="docked"] { background: #203129; color: #b7e5c6; border-color: #405e4d; }
+    #docking-status { font-size: 10px; padding-inline: 5px; }
     .hud-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; margin: 6px 0 0; }
     .hud-summary + .hud-metrics { padding-top: 6px; border-top: 1px solid var(--hud-border); }
     .hud-metrics dt, .hud-unit { color: var(--hud-muted); font-size: 11px; font-weight: normal; }
     .hud-metrics dd { margin: 1px 0 0; font: 600 12px/1.3 ui-monospace, monospace; }
     .hud-three-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .docking-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-    .docking-metrics > div { padding: 4px 6px; background: #081923; border: 1px solid #275062; border-radius: 3px; }
-    .docking-metrics .docking-range { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
-    .docking-range dd { color: var(--hud-accent); font-size: 21px; }
+    .hud-summary + .docking-metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: 1fr;
+      gap: 4px;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .docking-metrics > div {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
+      padding: 4px 7px;
+      background: linear-gradient(150deg, #132f3b, #091b25);
+      border: 1px solid #2b5264;
+      border-radius: 4px;
+    }
+    .docking-metrics dt { font-size: 10px; line-height: 1.2; }
+    .docking-metrics dd { font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+    .docking-range dd { color: var(--hud-accent); }
     .hud-settings { display: grid; gap: 5px; margin-top: 6px; color: var(--hud-muted); }
     .hud-settings input[type="range"] { display: block; width: 100%; margin: 2px 0 0; }
     #view-tools {
@@ -325,36 +365,108 @@
       padding: 9px 12px;
       box-shadow: 0 6px 24px #0008;
     }
-    #screen-info-settings:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
-    #screen-info-settings label { display: flex; align-items: center; gap: 7px; padding: 4px 0; cursor: pointer; }
-    #screen-info-settings input { accent-color: #73b7e1; }
+    #screen-info-settings:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+    #screen-info-settings label {
+      display: flex; align-items: center; gap: 6px; padding: 5px; cursor: pointer;
+      border-radius: 4px; font-size: 12px;
+    }
+    #screen-info-settings label:hover, #screen-info-settings label:focus-within { background: #163e4d; }
+    #screen-info-settings input { flex: none; margin: 0; accent-color: #73b7e1; }
     #status-panel, #controls, #thruster-menu { pointer-events: auto; }
-    #controls { margin-top: auto; }
+    #controls {
+      max-height: 46%;
+      overflow: auto;
+    }
+    #status-panel, #controls, .shortcut-guide {
+      overscroll-behavior: contain;
+      scrollbar-color: #4a8294 #0b202c;
+    }
+    #status-panel:focus-visible, .shortcut-guide:focus-visible {
+      outline: 2px solid var(--hud-accent); outline-offset: -2px;
+    }
     #controls .hud-details:first-child { margin-top: 0; }
     .hud-details { margin-top: 5px; }
     .hud-details summary { color: var(--hud-accent); cursor: pointer; font-size: 12px; }
-    .attitude-display { display: flex; align-items: center; gap: 9px; margin-top: 6px; padding: 6px; background: #081923; border: 1px solid #275062; border-radius: 3px; }
+    .flight-settings { margin-top: 8px; }
+    .flight-settings summary, .keyboard-shortcuts summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; min-height: 32px; box-sizing: border-box;
+      color: #a5ffec; font-size: 12px; font-weight: 700; list-style: none;
+      background: linear-gradient(100deg, #163e4d, #102f40);
+      border: 1px solid #478a98; border-radius: 4px;
+    }
+    .flight-settings summary::-webkit-details-marker, .keyboard-shortcuts summary::-webkit-details-marker { display: none; }
+    .flight-settings summary::after, .keyboard-shortcuts summary::after {
+      content: ''; width: 7px; height: 7px; margin-right: 2px;
+      border: solid currentColor; border-width: 0 2px 2px 0;
+      transform: translateY(-2px) rotate(45deg);
+    }
+    .flight-settings[open] summary::after, .keyboard-shortcuts[open] summary::after { transform: translateY(2px) rotate(225deg); }
+    .flight-settings summary:hover, .keyboard-shortcuts summary:hover { background: #1b5362; }
+    .shortcut-guide { max-height: min(20vh, 156px); overflow: auto; margin-top: 6px; }
+    .shortcut-guide dl { margin: 0; padding-right: 4px; font-size: 11px; }
+    .shortcut-guide dl > div { padding: 5px 2px; }
+    .shortcut-guide dl > div + div { border-top: 1px solid var(--hud-border); }
+    .shortcut-guide dt { color: var(--hud-text); font-weight: 650; }
+    .shortcut-guide dd { margin: 1px 0 0; color: var(--hud-muted); overflow-wrap: anywhere; }
+    .attitude-display { display: flex; align-items: center; gap: 7px; margin-top: 5px; padding: 5px; background: #081923; border: 1px solid #275062; border-radius: 3px; }
     .attitude-ball {
-      position: relative; flex: 0 0 54px; height: 54px; overflow: hidden; isolation: isolate;
-      border: 1px solid #6ccad6; border-radius: 50%; background: #122632;
+      --pitch-step: 0.26px;
+      position: relative; flex: 0 0 62px; height: 62px; border-radius: 50%;
+      background: linear-gradient(150deg, #284453, #09141c 55%, #223a47);
+      box-shadow: inset 0 0 0 1px #527282, 0 2px 5px #0009;
     }
+    .attitude-face {
+      position: absolute; inset: 5px; overflow: hidden;
+      border: 1px solid #6f96a7; border-radius: 50%;
+    }
+    .attitude-bank, .attitude-bank-pointer { position: absolute; inset: 0; }
+    .attitude-bank, .attitude-bank-pointer { transform: rotate(var(--attitude-roll, 0deg)); }
     .attitude-horizon {
-      position: absolute; inset: -60% -55%;
-      transform: rotate(var(--attitude-roll, 0deg)) translateY(var(--attitude-pitch, 0px));
-      background: linear-gradient(#245878 0 49.5%, #d2fbff 49.5% 50.5%, #3b364a 50.5% 100%);
+      position: absolute; inset: -80%;
+      transform: translateY(calc(var(--attitude-pitch, 0) * var(--pitch-step)));
+      background: linear-gradient(#132c60 28%, #2b79ab 50%, #976142 50%, #38271f 73%);
     }
-    .attitude-ball::before {
-      content: ''; position: absolute; inset: 0; z-index: 1;
-      background: radial-gradient(circle, transparent 48%, #0a0807bc 100%);
+    .attitude-pitch-mark {
+      position: absolute; top: calc(50% - var(--mark) * var(--pitch-step)); left: 50%;
+      width: var(--length, 14px); height: 1px;
+      transform: translate(-50%, -50%); background: #edfaff;
+      box-shadow: 0 1px 1px #10202e80;
     }
-    .attitude-ball::after {
-      content: ''; position: absolute; z-index: 2; width: 28px; height: 6px;
-      top: 50%; left: 50%; transform: translateX(-50%); border-top: 2px solid #ffd691;
-      border-left: 2px solid #ffd691; border-right: 2px solid #ffd691; box-sizing: border-box;
+    .attitude-pitch-mark[data-label]::after {
+      content: attr(data-label); position: absolute; left: calc(100% + 2px); top: 50%;
+      transform: translateY(-50%); color: #f0f9ff; font: 600 7px/1 ui-monospace, monospace;
+      text-shadow: 0 1px 2px #081824;
     }
+    .attitude-face::after {
+      content: ''; position: absolute; inset: 0; border-radius: 50%;
+      box-shadow: inset 0 0 11px #05101ac2;
+    }
+    .attitude-bank-mark {
+      position: absolute; inset: 1px 50%; transform: rotate(var(--bank-angle, 0deg));
+    }
+    .attitude-bank-mark::before {
+      content: ''; position: absolute; top: 0; left: -1px; width: 2px; height: var(--length, 4px);
+      background: #d0e7ee; border-radius: 1px;
+    }
+    .attitude-bank-pointer::before {
+      content: ''; position: absolute; top: 6px; left: calc(50% - 3px);
+      border: 3px solid transparent; border-top: 0; border-bottom: 5px solid #ffcf72;
+    }
+    .attitude-reference {
+      position: absolute; inset: 50% auto auto 50%; width: 5px; height: 5px;
+      transform: translate(-50%, -50%); border: 1px solid #ffd485;
+      border-radius: 50%; box-shadow: 0 0 2px #000;
+    }
+    .attitude-reference::before, .attitude-reference::after {
+      content: ''; position: absolute; top: 1px; width: 9px; height: 4px;
+      border-top: 2px solid #ffd485; filter: drop-shadow(0 1px 1px #000);
+    }
+    .attitude-reference::before { right: 9px; border-right: 2px solid #ffd485; }
+    .attitude-reference::after { left: 9px; border-left: 2px solid #ffd485; }
     .attitude-readouts { flex: 1; min-width: 0; }
     .attitude-readouts .hud-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-    .attitude-readouts dd { font-size: 11px; }
+    .attitude-readouts dd { font-size: 10px; overflow-wrap: anywhere; }
     .telemetry-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 5px; text-align: right; }
     .telemetry-table th { color: var(--hud-muted); font-size: 10px; font-weight: 550; }
     .telemetry-table th:first-child { width: 35%; text-align: left; }
@@ -364,9 +476,12 @@
     .hud-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .vehicle-system-values { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; color: var(--hud-muted); font-size: 11px; }
     .vehicle-system-values strong { color: var(--hud-text); font-weight: 600; }
-    .thrust-monitor { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--hud-border); }
+    .thrust-monitor {
+      margin-top: 6px; padding: 4px 5px 5px;
+      border: 1px solid #326173; border-radius: 4px; background: #0d2330;
+    }
     .thrust-monitor .hud-summary { font-size: 11px; }
-    .thrust-indicators { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
+    .thrust-indicators { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin-top: 3px; }
     .thrust-indicators span {
       padding: 3px 0; text-align: center; border: 1px solid #315b69; border-radius: 3px;
       background: #101f28; color: var(--hud-muted); font: 600 10px/1.2 ui-monospace, monospace;
@@ -376,20 +491,64 @@
       background: #f4ae51; border-color: #ffda98; color: #261306; box-shadow: 0 0 8px #f4ae5180;
     }
     @media (prefers-reduced-motion: reduce) { .thrust-indicators span { transition: none; } }
-    #controls-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1100; }
-    #controls-panel { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 300px; max-height: 80vh; overflow-y: auto; padding: 14px; background: rgba(8,8,8,0.97); color: #eee; border: 1px solid #0a0; border-radius: 7px; z-index: 1101; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
-    .controls-panel-header { display: flex; justify-content: space-between; align-items: center; color: #0f0; font-weight: bold; margin-bottom: 10px; }
-    .controls-panel-header button, .controls-panel-actions button { background: #222; color: #eee; border: 1px solid #555; border-radius: 3px; cursor: pointer; padding: 4px 8px; }
+    #controls-panel {
+      box-sizing: border-box; width: min(560px, calc(100% - 24px));
+      max-height: calc(100dvh - 24px); padding: 0; overflow: auto;
+      color: var(--hud-text); background: #0b1d28;
+      border: 1px solid #397789; border-top: 2px solid var(--hud-accent);
+      border-radius: 8px; box-shadow: 0 14px 48px #000a;
+      scrollbar-color: #4a8294 #0b202c;
+    }
+    #controls-panel[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+    #controls-panel::backdrop { background: #050c13b8; }
+    .controls-panel-header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 14px 16px 12px; background: linear-gradient(120deg, #164453, #102632);
+    }
+    .controls-panel-header h2 { margin: 0; font-size: 18px; line-height: 1.2; }
+    .controls-panel-header p { margin: 4px 0 0; color: var(--hud-muted); font-size: 12px; }
+    #controls-panel button {
+      box-sizing: border-box; min-height: 32px; padding: 5px 9px;
+      font: 600 12px system-ui, sans-serif; cursor: pointer;
+      color: var(--hud-text); background: #123449; border: 1px solid #397083; border-radius: 4px;
+    }
+    #controls-panel button:hover { background: #1b5262; border-color: #70bec4; }
+    #controls-binding-list {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+      padding: 12px 16px; overflow: auto; scrollbar-color: #4a8294 #0b202c;
+    }
+    .controls-binding-group { min-width: 0; border: 1px solid var(--hud-border); border-radius: 5px; background: #091922; }
+    .controls-binding-group h3 {
+      margin: 0; padding: 7px 9px; color: var(--hud-accent); background: #102d3a;
+      border-bottom: 1px solid var(--hud-border);
+      border-radius: 4px 4px 0 0; font-size: 12px;
+    }
+    .controls-binding-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      align-items: center; gap: 8px; padding: 4px 8px;
+    }
+    .controls-binding-row + .controls-binding-row { border-top: 1px solid #254353; }
+    #controls-panel .controls-binding-row button {
+      justify-self: end; max-width: 100%; min-width: 48px;
+      font-family: ui-monospace, monospace; overflow-wrap: anywhere;
+    }
+    #controls-panel .controls-binding-row button.listening {
+      color: #ffdd9b; background: #3d301e; border-color: #e4ac59;
+    }
+    .controls-panel-footer { padding: 10px 16px; border-top: 1px solid var(--hud-border); }
     .controls-panel-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-    .controls-binding-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0; }
-    .controls-binding-row button { min-width: 105px; padding: 4px 6px; background: #222; color: #0ff; border: 1px solid #555; border-radius: 3px; cursor: pointer; font-family: monospace; }
-    .controls-binding-row button.listening { color: #ff0; border-color: #ff0; }
-    #controls-binding-message { min-height: 28px; margin: 8px 0; color: #aaa; font-size: 11px; }
-    #controls-binding-message.warning { color: #f66; }
-    #distance-info { display: none; }
+    #reset-controls-button { margin-inline-start: auto; }
+    #controls-binding-message { margin: 0 0 8px; color: var(--hud-accent); font-size: 12px; overflow-wrap: anywhere; }
+    #controls-binding-message:empty { margin: 0; }
+    #controls-binding-message.warning { color: #ffcc85; }
+    @media (max-width: 460px) {
+      #controls-binding-list { grid-template-columns: minmax(0, 1fr); }
+      #reset-controls-button { margin-inline-start: 0; }
+    }
+    #distance-info { display: none; width: min(222px, calc(100vw - 2 * var(--hud-edge))); }
     #controller-panel {
       position: relative; pointer-events: auto; width: min(405px, calc(100vw - 2 * var(--hud-edge)));
-      max-height: 72vh; overflow: auto; z-index: 120; padding: 0; border-color: #397789;
+      flex-shrink: 1; max-height: 72vh; overflow: auto; z-index: 120; padding: 0; border-color: #397789;
     }
     .controller-menu-header { position: sticky; top: 0; z-index: 1; background: #102b36; }
     #controller-menu-toggle {
@@ -442,7 +601,19 @@
     .fuel-bar { height: 100%; background-color: #68d7bd; transition: width 0.3s; }
     .momentum-bar-container { width: 100%; height: 12px; background-color: #333; border-radius: 3px; margin-top: 2px; }
     .momentum-bar { height: 100%; background-color: #0f0; border-radius: 3px; transition: width 0.3s, background-color 0.3s; }
-    .status-section + .status-section { border-top: 1px solid var(--hud-border); margin-top: 6px; padding-top: 6px; }
+    #rw-list { display: grid; gap: 3px; }
+    .wheel-momentum {
+      display: grid;
+      grid-template-columns: minmax(0, auto) minmax(20px, 1fr) 7ch;
+      align-items: center; gap: 6px;
+      font-size: 10px;
+    }
+    .wheel-momentum span:first-child { overflow-wrap: anywhere; }
+    .wheel-momentum .momentum-bar-container { height: 5px; margin-top: 0; }
+    .wheel-momentum-value { text-align: right; color: var(--hud-text); font-variant-numeric: tabular-nums; }
+    .status-section:not(.screen-info-hidden) ~ .status-section:not(.screen-info-hidden) {
+      border-top: 1px solid var(--hud-border); margin-top: 6px; padding-top: 6px;
+    }
     
     /* 8-Segment Clock Styles */
     #clock-display {
@@ -512,10 +683,10 @@
     }
     @media (max-width: 560px) {
       #simulation-container { --hud-edge: 8px; }
-      #left-info-panels { top: 116px; width: min(264px, calc(100vw - 104px)); }
+      #left-info-panels { top: 104px; width: min(254px, calc(100vw - 104px)); }
       #right-info-panels { top: 116px; width: 82px; }
       #right-info-panels .hud-card { padding: 6px; font-size: 11px; }
-      #right-bottom-panels { bottom: 55px; }
+      #right-bottom-panels { --bottom-panel-offset: 55px; }
     }
     canvas { display: block; }
   </style>
@@ -630,16 +801,52 @@
         </div>
         <dl class="hud-metrics docking-metrics">
           <div class="docking-range"><dt>Distance to dock</dt><dd><span id="dock-distance">--</span> <span class="hud-unit">m</span></dd></div>
-          <div><dt>Angular error</dt><dd><span id="angular-diff">--</span><span class="hud-unit">°</span></dd></div>
           <div><dt>Speed</dt><dd><span id="docking-speed">--</span> <span class="hud-unit">m/s</span></dd></div>
+          <div><dt>Angular error</dt><dd><span id="angular-diff">--</span><span class="hud-unit">°</span></dd></div>
           <div><dt>Angular speed</dt><dd><span id="docking-angular-speed">--</span> <span class="hud-unit">°/s</span></dd></div>
         </dl>
       </section>
-      <div id="status-panel" class="hud-card">
+      <div id="status-panel" class="hud-card" role="region" aria-label="Flight and vehicle data" tabindex="0">
         <section class="status-section" id="flight-info-section">
           <div class="hud-summary"><strong class="hud-title">Flight instruments</strong><strong id="status-info" class="hud-badge">RUNNING</strong></div>
+          <div class="thrust-monitor">
+            <div class="hud-summary"><strong>Thruster activity</strong><span id="firing-thruster-count" class="hud-unit">0 firing</span></div>
+            <div id="thrust-indicators" class="thrust-indicators" aria-label="Thrust directions in the spacecraft frame">
+              <span data-direction="x+" title="Thrust along spacecraft +X">+X</span>
+              <span data-direction="x-" title="Thrust along spacecraft −X">−X</span>
+              <span data-direction="y+" title="Thrust along spacecraft +Y">+Y</span>
+              <span data-direction="y-" title="Thrust along spacecraft −Y">−Y</span>
+              <span data-direction="z+" title="Thrust along spacecraft +Z">+Z</span>
+              <span data-direction="z-" title="Thrust along spacecraft −Z">−Z</span>
+            </div>
+          </div>
           <div class="attitude-display">
-            <div id="attitude-ball" class="attitude-ball" aria-hidden="true"><div class="attitude-horizon"></div></div>
+            <div id="attitude-ball" class="attitude-ball" aria-hidden="true">
+              <div class="attitude-face">
+                <div class="attitude-bank">
+                  <div class="attitude-horizon">
+                    <span class="attitude-pitch-mark" style="--mark: 60; --length: 20px" data-label="60"></span>
+                    <span class="attitude-pitch-mark" style="--mark: 30; --length: 20px" data-label="30"></span>
+                    <span class="attitude-pitch-mark" style="--mark: 20"></span>
+                    <span class="attitude-pitch-mark" style="--mark: 10; --length: 9px"></span>
+                    <span class="attitude-pitch-mark" style="--mark: 0; --length: 100%"></span>
+                    <span class="attitude-pitch-mark" style="--mark: -10; --length: 9px"></span>
+                    <span class="attitude-pitch-mark" style="--mark: -20"></span>
+                    <span class="attitude-pitch-mark" style="--mark: -30; --length: 20px" data-label="30"></span>
+                    <span class="attitude-pitch-mark" style="--mark: -60; --length: 20px" data-label="60"></span>
+                  </div>
+                </div>
+              </div>
+              <span class="attitude-bank-mark" style="--bank-angle: -60deg"></span>
+              <span class="attitude-bank-mark" style="--bank-angle: -30deg"></span>
+              <span class="attitude-bank-mark" style="--bank-angle: -15deg; --length: 3px"></span>
+              <span class="attitude-bank-mark"></span>
+              <span class="attitude-bank-mark" style="--bank-angle: 15deg; --length: 3px"></span>
+              <span class="attitude-bank-mark" style="--bank-angle: 30deg"></span>
+              <span class="attitude-bank-mark" style="--bank-angle: 60deg"></span>
+              <span class="attitude-bank-pointer"></span>
+              <span class="attitude-reference"></span>
+            </div>
             <div class="attitude-readouts">
               <strong>Attitude</strong>
               <dl class="hud-metrics">
@@ -661,7 +868,7 @@
             <span>Camera <strong id="camera-mode-info">Orbit</strong></span>
             <span>Fine control <strong id="fine-control-info">OFF</strong></span>
           </div>
-          <details class="hud-details">
+          <details class="hud-details flight-settings">
             <summary>Flight settings</summary>
             <div class="hud-settings">
               <label><input type="checkbox" id="timed-firing-toggle"> Timed firing</label>
@@ -690,17 +897,6 @@
             <span title="Press V to toggle the spacecraft lights">Lights <strong id="lamp-status-text">OFF</strong> <kbd>V</kbd></span>
             <span>Lamps <strong id="lamp-count">0</strong></span>
           </div>
-          <div class="thrust-monitor">
-            <div class="hud-summary"><strong>Thruster activity</strong><span id="firing-thruster-count" class="hud-unit">0 firing</span></div>
-            <div id="thrust-indicators" class="thrust-indicators" aria-label="Thrust directions in the spacecraft frame">
-              <span data-direction="x+" title="Thrust along spacecraft +X">+X</span>
-              <span data-direction="x-" title="Thrust along spacecraft −X">−X</span>
-              <span data-direction="y+" title="Thrust along spacecraft +Y">+Y</span>
-              <span data-direction="y-" title="Thrust along spacecraft −Y">−Y</span>
-              <span data-direction="z+" title="Thrust along spacecraft +Z">+Z</span>
-              <span data-direction="z-" title="Thrust along spacecraft −Z">−Z</span>
-            </div>
-          </div>
           <div id="reaction-wheel-status" class="hud-settings" style="display: none;">
             <div>Reaction wheels</div><div id="rw-list"></div>
           </div>
@@ -709,24 +905,19 @@
           </div>
         </section>
       </div>
-      <section id="distance-info" class="hud-card">
-        <div class="hud-summary"><strong>Nearest surface</strong><strong id="dist-nearest" class="hud-badge">--</strong></div>
-        <div class="hud-unit">From spacecraft origin</div>
-        <dl class="hud-metrics hud-three-columns">
-          <div><dt>X+</dt><dd id="dist-x-pos">--</dd></div><div><dt>X−</dt><dd id="dist-x-neg">--</dd></div>
-          <div><dt>Y+</dt><dd id="dist-y-pos">--</dd></div><div><dt>Y−</dt><dd id="dist-y-neg">--</dd></div>
-          <div><dt>Z+</dt><dd id="dist-z-pos">--</dd></div><div><dt>Z−</dt><dd id="dist-z-neg">--</dd></div>
-        </dl>
-      </section>
       <div id="controls" class="hud-card">
-        <details class="hud-details">
+        <details class="hud-details keyboard-shortcuts">
           <summary>Keyboard shortcuts</summary>
-          <strong>Translation:</strong> <span id="translation-controls-text">Loading controls...</span><br>
-          <strong>Rotation:</strong> <span id="rotation-controls-text">Loading controls...</span><br>
-          <strong>Attitude Control:</strong> T: Toggle Control Mode(RCS/RW/CMG)<br>
-          <strong>Lights and Camera:</strong> V: Toggle Lights | C: Switch Camera<br>
-          <strong>State:</strong> `+R: Reset | `+P: Pause/Unpause | `+Z: Cycle docking info target | Space: Stop Movement and Rotation<br>
-          <strong>Fine Control:</strong> Caps Lock: Single-frame & timed thruster pulses<br>
+          <div class="shortcut-guide" role="region" aria-label="Flight key reference" tabindex="0">
+            <dl>
+              <div><dt>Translation</dt><dd id="translation-controls-text">Loading controls...</dd></div>
+              <div><dt>Rotation</dt><dd id="rotation-controls-text">Loading controls...</dd></div>
+              <div><dt>Attitude control</dt><dd><kbd>T</kbd> cycles thrusters, reaction wheels, and CMGs when available.</dd></div>
+              <div><dt>Lights and camera</dt><dd><kbd>V</kbd> toggles lights. <kbd>C</kbd> switches camera.</dd></div>
+              <div><dt>Flight state</dt><dd><kbd>` + P</kbd> pauses or resumes. <kbd>` + R</kbd> resets. <kbd>` + Z</kbd> cycles docking targets. <kbd>Space</kbd> stops movement and rotation.</dd></div>
+              <div><dt>Fine control</dt><dd><kbd>Caps Lock</kbd> toggles single-frame and timed thruster pulses.</dd></div>
+            </dl>
+          </div>
         </details>
         <div class="hud-actions">
           <button id="customize-controls-button" type="button">Customize Controls</button>
@@ -734,21 +925,34 @@
         </div>
       </div>
     </div>
-    <div id="controls-backdrop"></div>
-    <div id="controls-panel" role="dialog" aria-modal="true" aria-label="Customize Controls">
-      <div class="controls-panel-header">
-        <span>Customize Controls</span>
-        <button id="close-controls-panel" type="button" aria-label="Close controls panel">Close</button>
+    <dialog id="controls-panel" aria-labelledby="controls-panel-title" aria-describedby="controls-panel-help">
+      <header class="controls-panel-header">
+        <div>
+          <h2 id="controls-panel-title">Customize controls</h2>
+          <p id="controls-panel-help">Select a key assignment, then press the new key.</p>
+        </div>
+        <button id="close-controls-panel" type="button" autofocus>Close</button>
+      </header>
+      <div id="controls-binding-list">
+        <section class="controls-binding-group">
+          <h3>Translation</h3>
+          <div data-control-group="translation"></div>
+        </section>
+        <section class="controls-binding-group">
+          <h3>Rotation</h3>
+          <div data-control-group="rotation"></div>
+        </section>
       </div>
-      <div id="controls-binding-list"></div>
-      <div id="controls-binding-message" aria-live="polite"></div>
-      <div class="controls-panel-actions">
-        <button id="export-controls-button" type="button">Export Controls</button>
-        <button id="import-controls-button" type="button">Import Controls</button>
-        <button id="reset-controls-button" type="button">Reset to Defaults</button>
-        <input id="import-controls-file" type="file" accept=".json,application/json" hidden>
-      </div>
-    </div>
+      <footer class="controls-panel-footer">
+        <p id="controls-binding-message" aria-live="polite"></p>
+        <div class="controls-panel-actions">
+          <button id="import-controls-button" type="button">Import controls</button>
+          <button id="export-controls-button" type="button">Export controls</button>
+          <button id="reset-controls-button" type="button">Reset to defaults</button>
+          <input id="import-controls-file" type="file" accept=".json,application/json" hidden>
+        </div>
+      </footer>
+    </dialog>
     <div id="right-info-panels">
       <div id="thruster-menu" class="hud-card">
         <div class="thruster-menu-header" id="thruster-menu-header">
@@ -760,13 +964,22 @@
           <div class="thruster-menu-note">Orange nozzles show thruster locations. Exhaust appears when a thruster fires. Uncheck a thruster to disable it.</div>
         </div>
       </div>
-      <div id="hull-info" class="hud-card">
+      <div id="hull-info" class="hud-card screen-info-hidden">
         <div class="hud-summary"><strong>Collision status</strong></div>
         <div id="hull-status" class="hud-settings">Loading collision geometry...</div>
         <div id="hull-count">Hull Count: 0</div>
       </div>
     </div>
     <div id="right-bottom-panels">
+      <section id="distance-info" class="hud-card">
+        <div class="hud-summary"><strong>Nearest surface</strong><strong id="dist-nearest" class="hud-badge">--</strong></div>
+        <div class="hud-unit">From spacecraft origin</div>
+        <dl class="hud-metrics hud-three-columns">
+          <div><dt>X+</dt><dd id="dist-x-pos">--</dd></div><div><dt>X−</dt><dd id="dist-x-neg">--</dd></div>
+          <div><dt>Y+</dt><dd id="dist-y-pos">--</dd></div><div><dt>Y−</dt><dd id="dist-y-neg">--</dd></div>
+          <div><dt>Z+</dt><dd id="dist-z-pos">--</dd></div><div><dt>Z−</dt><dd id="dist-z-neg">--</dd></div>
+        </dl>
+      </section>
       <section id="controller-panel" class="hud-card" aria-label="Autopilot">
         <header class="controller-menu-header" id="controller-menu-header">
           <button id="controller-menu-toggle" type="button" aria-expanded="false" aria-controls="controller-menu-body">AUTOPILOT</button>
@@ -826,9 +1039,12 @@
       "./CameraSystem.js": "./CameraSystem.js?v=startup-1",
       "./controller.js": "./controller.js?v=demo-replay",
       "./demoAutopilot.js": "./demoAutopilot.js?v=demo-replay",
+      "./ScreenInfo.js": "./ScreenInfo.js?v=compact-instruments",
+      "./hudUpdater.js": "./hudUpdater.js?v=compact-attitude",
       "./soundManager.js": "./soundManager.js?v=idle-audio",
       "./spacecraftManager.js": "./spacecraftManager.js?v=startup-1",
-      "./inspectionVehicle.js": "./inspectionVehicle.js?v=startup-1",
+      "./environmentSetup.js": "./environmentSetup.js?v=lightweight-startup",
+      "./inspectionVehicle.js": "./inspectionVehicle.js?v=lightweight-startup",
       "./convexHullCollision.js": "./convexHullCollision.js?v=startup-1",
       "./hullManager.js": "./hullManager.js?v=flight-demo",
       "./dockingManager.js": "./dockingManager.js?v=startup-1",
@@ -1132,6 +1348,16 @@
     });
     
     const launchStatus = document.getElementById('launch-status');
+    const simulationModule = './simulation.js?v=lightweight-startup';
+    window.addEventListener('load', () => {
+      if (startSimulationButton.disabled) return;
+      const preload = document.createElement('link');
+      preload.rel = 'modulepreload';
+      preload.href = simulationModule;
+      preload.setAttribute('fetchpriority', 'low');
+      document.head.append(preload);
+    }, { once: true });
+
     let needsReload = false;
     startSimulationButton.addEventListener('click', async () => {
       if (needsReload) {
@@ -1145,7 +1371,9 @@
       window.graphicsSettings = { ssaoEnabled: document.getElementById('ssao-enabled').checked };
 
       try {
-        const { startSimulation } = await import('./simulation.js?v=demo-replay');
+        const { startSimulation } = await import(simulationModule);
+        // Paint the loading message before initializing WebGL and the scene.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         await startSimulation();
         setupExportButton();
         fileUploadMenu.style.display = 'none';

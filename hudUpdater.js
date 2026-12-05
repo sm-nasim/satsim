@@ -191,7 +191,7 @@ function updateUnifiedHUD(satBody, isPaused, cameraSystem, fineControlMode, isDo
     uiElements.attitudeValues[angle].textContent = `${value.toFixed(1)}°`;
   }
   uiElements.attitudeBall.style.setProperty('--attitude-roll', `${-rpy.roll}deg`);
-  uiElements.attitudeBall.style.setProperty('--attitude-pitch', `${rpy.pitch * 0.36}px`);
+  uiElements.attitudeBall.style.setProperty('--attitude-pitch', String(rpy.pitch));
   
   // Update status info
   if (uiElements.statusInfo) {
@@ -255,18 +255,20 @@ function updateAttitudeControlStatus(attitudeControl) {
     
     status.reactionWheels.forEach(wheel => {
       const wheelDiv = document.createElement('div');
-      wheelDiv.style.fontSize = '9px';
-      wheelDiv.style.marginTop = '2px';
+      wheelDiv.className = 'wheel-momentum';
       
       const color = Math.abs(wheel.percentage) > 80 ? '#f00' : 
                    Math.abs(wheel.percentage) > 50 ? '#ff0' : '#0f0';
       
       wheelDiv.innerHTML = `
-        <div>${wheel.name}: ${wheel.percentage}%</div>
-        <div class="momentum-bar-container">
+        <span></span>
+        <div class="momentum-bar-container" aria-hidden="true">
           <div class="momentum-bar" style="width: ${Math.abs(wheel.percentage)}%; background-color: ${color}"></div>
         </div>
+        <span class="wheel-momentum-value"></span>
       `;
+      wheelDiv.firstElementChild.textContent = wheel.name;
+      wheelDiv.lastElementChild.textContent = `${wheel.percentage}%`;
       
       uiElements.rwList.appendChild(wheelDiv);
     });

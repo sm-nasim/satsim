@@ -75,7 +75,7 @@ async function loadDetailedInspectionVehicle(scene, world) {
   const spaceplane = model.getObjectByName('Dream_Chaser');
   if (spaceplane) {
     model.updateMatrixWorld(true);
-    addReferenceMarkings(spaceplane, model);
+    await addReferenceMarkings(spaceplane, model);
   }
   vehicle.add(model);
   const fill = new THREE.PointLight(0xffffff, 45, 12);
@@ -149,7 +149,7 @@ function createMarkingMaterial() {
   });
 }
 
-function addReferenceMarkings(fuselage, vehicle) {
+async function addReferenceMarkings(fuselage, vehicle) {
   const dreamChaser = createDecal(768, 220, paint => {
     paint.fillStyle = '#101318';
     paint.beginPath();
@@ -187,6 +187,8 @@ function addReferenceMarkings(fuselage, vehicle) {
   const isWhiteHull = hit => hit.object.material.name.startsWith('white');
   for (const side of [-1, 1]) {
     for (const { name, centerZ, width, bottom, top, material } of markings) {
+      // Allow the browser to paint between the surface projections.
+      await new Promise(resolve => setTimeout(resolve, 0));
       const left = centerZ + side * width / 2;
       const right = centerZ - side * width / 2;
       const x = side * 4;

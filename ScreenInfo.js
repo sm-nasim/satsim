@@ -4,13 +4,14 @@ export class ScreenInfo {
   constructor({ onDistanceChange }) {
     this.cleanView = false;
     this.entries = [
-      ['Flight data', 'status-panel'],
+      ['Flight instruments', 'flight-info-section', true, 'attitude-info-section'],
+      ['Fuel & mass', 'fuel-info-section'],
       ['Controls', 'controls'],
       ['Thrusters', 'thruster-menu'],
       ['Autopilot', 'controller-panel'],
-      ['Collision status', 'hull-info'],
-      ['Wall distances', 'distance-info']
-    ].map(([label, id]) => ({ id, label, enabled: id !== 'distance-info' }));
+      ['Collision status', 'hull-info', false],
+      ['Wall distances', 'distance-info', false]
+    ].map(([label, id, enabled = true, ...relatedIds]) => ({ id, label, enabled, panelIds: [id, ...relatedIds] }));
 
     const container = document.getElementById('simulation-container');
     const toolbar = document.createElement('div');
@@ -36,6 +37,7 @@ export class ScreenInfo {
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'checkbox'; input.checked = entry.enabled;
+      input.setAttribute('aria-controls', entry.panelIds.join(' '));
       entry.input = input;
       input.addEventListener('change', () => {
         entry.enabled = input.checked;
@@ -80,7 +82,10 @@ export class ScreenInfo {
 
   apply() {
     this.entries.forEach(entry => {
-      document.getElementById(entry.id)?.classList.toggle('screen-info-hidden', this.cleanView || !entry.enabled);
+      const hidden = this.cleanView || !entry.enabled;
+      for (const panelId of entry.panelIds) {
+        document.getElementById(panelId)?.classList.toggle('screen-info-hidden', hidden);
+      }
       entry.input.disabled = this.cleanView;
     });
     this.cleanButton.textContent = this.cleanView ? 'Show Other Info' : 'Hide Other Info';
