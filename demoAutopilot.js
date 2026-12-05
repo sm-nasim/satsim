@@ -1,10 +1,13 @@
-export const DREAM_CHASER_DEMO = `// SatSim demo: Gateway departure, Dream Chaser flyby, and return.
+export const DREAM_CHASER_DEMO = `// SatSim demo: Gateway departure, one circuit around Dream Chaser, and return.
 // This route uses the stock Gateway scenario and normal thruster commands.
+const orbitCenter = [-15, -7.6, 7];
+const orbitRadius = 6;
+const fullCircle = 2 * Math.PI;
+const orbitEntry = [orbitCenter[0] + orbitRadius, orbitCenter[1], orbitCenter[2]];
 const route = [
   { name: 'Clearing Gateway', point: [0, -7.6, 5.5], speed: 0.8 },
-  { name: 'Approaching Dream Chaser', point: [-11.5, -7.6, 10.6], speed: 1.1 },
-  { name: 'Dream Chaser flyby', point: [-18.0, -7.6, 10.6], speed: 0.65 },
-  { name: 'Turning back toward Gateway', point: [-18.0, -7.6, 5.5], speed: 0.8 },
+  { name: 'Approaching Dream Chaser', point: orbitEntry, speed: 1.1 },
+  { name: 'Circling Dream Chaser', point: orbitEntry, speed: 0.95, orbit: true },
   { name: 'Returning to Gateway', point: [0, -7.6, 5.5], speed: 1.1 },
   { name: 'Lining up with the dock', point: [0, -4.15, 5.5], speed: 0.55 },
   { name: 'Final docking approach', point: [0, -3.0, 5.5], speed: 0.18 }
@@ -13,6 +16,8 @@ const route = [
 let leg = 0;
 let burnAxis = -1;
 let burnSign = 0;
+let previousOrbitAngle;
+let orbitProgress = 0;
 const home = Math.SQRT1_2;
 
 function cross(a, b) {
@@ -61,6 +66,32 @@ function chooseTranslation(steering, engage) {
   return (burnSign > 0 ? ['a', 'e', 'w'] : ['d', 'q', 's'])[burnAxis];
 }
 
+function completedOrbit(current) {
+  const angle = Math.atan2(current[2] - orbitCenter[2], current[0] - orbitCenter[0]);
+  if (previousOrbitAngle !== undefined) {
+    // Unwrap the crossing at ±180° so the total measures a full circuit.
+    orbitProgress += (angle - previousOrbitAngle + 3 * Math.PI) % fullCircle - Math.PI;
+  }
+  previousOrbitAngle = angle;
+  return orbitProgress >= fullCircle;
+}
+
+function orbitVelocity(current, speed) {
+  const x = current[0] - orbitCenter[0];
+  const z = current[2] - orbitCenter[2];
+  const radius = Math.hypot(x, z);
+  const angle = Math.atan2(z, x);
+  const radialX = Math.cos(angle);
+  const radialZ = Math.sin(angle);
+  const radialSpeed = Math.max(-0.45, Math.min(0.45, (orbitRadius - radius) * 0.7));
+  const tangentSpeed = Math.min(speed, 0.3 + 0.65 * (fullCircle - orbitProgress));
+  return [
+    radialX * radialSpeed - radialZ * tangentSpeed,
+    (orbitCenter[1] - current[1]) * 0.7,
+    radialZ * radialSpeed + radialX * tangentSpeed
+  ];
+}
+
 function computeControl(state) {
   const { position, velocity, quaternion, gyroBody } = state;
   const current = [position.x, position.y, position.z];
@@ -69,8 +100,9 @@ function computeControl(state) {
   let error = target.point.map((value, i) => value - current[i]);
   let distance = Math.hypot(...error);
 
-  // Finish each maneuver slowly before taking the next leg.
-  if (leg < route.length - 1 && distance < 0.14 && Math.hypot(...rates) < 0.09) {
+  // Waypoints are stops. The circuit advances continuously until it covers 360°.
+  const legComplete = target.orbit ? completedOrbit(current) : distance < 0.14 && Math.hypot(...rates) < 0.09;
+  if (leg < route.length - 1 && legComplete) {
     target = route[++leg];
     burnAxis = -1;
     error = target.point.map((value, i) => value - current[i]);
@@ -79,7 +111,9 @@ function computeControl(state) {
   }
 
   const speed = Math.min(target.speed, 0.85 * distance, Math.sqrt(0.2 * distance));
-  const velocityError = rates.map((rate, i) => (distance > 0 ? speed * error[i] / distance : 0) - rate);
+  const desiredVelocity = target.orbit ? orbitVelocity(current, target.speed)
+    : error.map(component => distance > 0 ? speed * component / distance : 0);
+  const velocityError = rates.map((rate, i) => desiredVelocity[i] - rate);
   const steering = toBody(velocityError, quaternion);
   const correction = holdDockingAttitude(quaternion, gyroBody);
   if (correction) burnAxis = -1;

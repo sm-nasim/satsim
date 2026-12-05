@@ -799,7 +799,7 @@ export function startSimulation() {
     }
     const ready = Boolean(station && inspectionVehicle && stationCollisionReady);
     studentController.setDemoAvailable(ready, ready
-      ? 'Fly past Dream Chaser and return to Gateway.'
+      ? 'Circle Dream Chaser once, then return to Gateway.'
       : 'Loading Gateway and Dream Chaser…');
   }
 
