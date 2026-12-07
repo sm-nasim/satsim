@@ -65,10 +65,8 @@ export async function getConfiguration() {
 export async function getSpacecraftModel() {
   if (window.uploadedFiles && window.uploadedFiles.spacecraftModel) {
     console.log('Using uploaded spacecraft model - centroiding disabled');
-    // Create a File object from the uploaded model data
-    const blob = new Blob([window.uploadedFiles.spacecraftModel], { type: 'model/stl' });
     return {
-      file: new File([blob], 'custom.stl', { type: 'model/stl' }),
+      file: window.uploadedFiles.spacecraftModel,
       isDefault: false
     };
   }

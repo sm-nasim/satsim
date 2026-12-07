@@ -78,9 +78,6 @@ async function loadDetailedInspectionVehicle(scene, world) {
     await addReferenceMarkings(spaceplane, model);
   }
   vehicle.add(model);
-  const fill = new THREE.PointLight(0xffffff, 18, 12);
-  fill.position.set(4, 5, 2);
-  vehicle.add(fill);
   addCollisionOverlay(vehicle, body);
   scene.add(vehicle);
   world.addBody(body);
@@ -121,6 +118,7 @@ function addHullPanel(fuselage, vehicle, corners, direction, material, offset = 
   }
   geometry.computeVertexNormals();
   const panel = new THREE.Mesh(geometry, material);
+  panel.receiveShadow = true;
   vehicle.add(panel);
   return panel;
 }
@@ -133,7 +131,9 @@ function createDecal(width, height, draw) {
   draw(paint);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  return new THREE.MeshStandardMaterial({
+    map, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.72, metalness: 0.12
+  });
 }
 
 function createMarkingMaterial() {
@@ -280,7 +280,7 @@ function createCockpitGlass() {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({
-    map, emissive: 0x121e2c, emissiveIntensity: 0.22,
+    map,
     metalness: 0.15, roughness: 0.19, side: THREE.DoubleSide
   });
 }
@@ -574,11 +574,6 @@ function addBuiltInInspectionVehicle(scene, world) {
     vehicle.add(nozzle);
   }
   addCargoModule(vehicle, addStructure);
-
-  // Fill the side visible from the default flight start for close inspection.
-  const inspectionFill = new THREE.PointLight(0xffffff, 18, 12);
-  inspectionFill.position.set(4, 5, 2);
-  vehicle.add(inspectionFill);
 
   vehicle.position.copy(INSPECTION_POSITION);
   addCollisionOverlay(vehicle, body);

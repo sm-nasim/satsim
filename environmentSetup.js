@@ -5,14 +5,16 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
-// Deployed Gateway Core model. (A local 'gatewaycore.glb' can be swapped in for testing.)
-const MODEL_PATH = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Gateway/Gateway%20Core.glb';
+const MODEL_PATH = new URL('./assets/gateway/gateway-core-optimized.glb', import.meta.url);
 
 // Publish the station once its model and world transforms are ready.
 export function loadSpaceStation(scene, onLoaded) {
-  const loader = new GLTFLoader();
-  loader.load(MODEL_PATH, gltf => {
+  const decoder = new DRACOLoader().setDecoderPath('https://unpkg.com/three@0.168.0/examples/jsm/libs/draco/gltf/');
+  const loader = new GLTFLoader().setDRACOLoader(decoder);
+  loader.load(MODEL_PATH.href, gltf => {
+    decoder.dispose();
     const station = gltf.scene;
     station.scale.set(1,1,1);
     const rot1 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI/180*-25);
@@ -29,7 +31,10 @@ export function loadSpaceStation(scene, onLoaded) {
     scene.add(station);
     station.updateWorldMatrix(true, true);
     onLoaded(station);
-  }, undefined, err => console.error('GLTF load error:', err));
+  }, undefined, error => {
+    decoder.dispose();
+    console.error('Gateway model failed to load:', error);
+  });
 }
 
 // Add the lighting rig: low ambient, key directional light with high-quality

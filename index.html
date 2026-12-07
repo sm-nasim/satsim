@@ -409,68 +409,50 @@
     .shortcut-guide dl > div + div { border-top: 1px solid var(--hud-border); }
     .shortcut-guide dt { color: var(--hud-text); font-weight: 650; }
     .shortcut-guide dd { margin: 1px 0 0; color: var(--hud-muted); overflow-wrap: anywhere; }
-    .navball { margin-top: 5px; background: #081923; border: 1px solid #275062; border-radius: 4px; }
+    .navball {
+      position: absolute; z-index: 125; bottom: 3px; left: 50%;
+      transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
+      color: var(--hud-text); pointer-events: none;
+    }
     .navball > summary {
-      padding: 4px 7px; color: var(--hud-accent); cursor: pointer; font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: max-content; min-height: 25px; box-sizing: border-box;
+      margin: 0 auto; padding: 2px 8px; list-style: none;
+      color: var(--hud-accent); background: #081923ef; border: 1px solid #397789;
+      border-radius: 5px; cursor: pointer; pointer-events: auto; font-size: 11px; font-weight: 700;
     }
-    .navball[open] > summary { border-bottom: 1px solid #275062; }
-    .attitude-display { display: flex; align-items: center; gap: 7px; padding: 5px; }
+    .navball > summary::-webkit-details-marker { display: none; }
+    .navball > summary::before {
+      content: ''; width: 5px; height: 5px; border-right: 1px solid currentColor;
+      border-bottom: 1px solid currentColor; transform: rotate(45deg) translateY(-2px);
+    }
+    .navball[open] > summary::before { transform: rotate(225deg) translate(-1px, -1px); }
+    .navball:not([open]) .navball-frame { display: none; }
+    .navball-frame {
+      padding-left: 6px; border-left: 1px solid #397789;
+      color: var(--hud-muted); font-size: 10px; font-weight: 500;
+    }
     .attitude-ball {
-      --pitch-step: 0.26px;
-      position: relative; flex: 0 0 62px; height: 62px; border-radius: 50%;
-      background: linear-gradient(150deg, #284453, #09141c 55%, #223a47);
-      box-shadow: inset 0 0 0 1px #527282, 0 2px 5px #0009;
+      position: relative; width: min(172px, 30dvh); aspect-ratio: 1;
+      container-type: inline-size; margin: 3px auto 0;
+      overflow: hidden; border-radius: 50%;
+      background: radial-gradient(circle at 42% 32%, #255267, #102c3e 68%, #071820 100%);
+      box-shadow: inset 0 0 0 2px #85a7b8, inset 0 0 0 5px #163345, 0 3px 12px #000a;
     }
-    .attitude-face {
-      position: absolute; inset: 5px; overflow: hidden;
-      border: 1px solid #6f96a7; border-radius: 50%;
-    }
-    .attitude-bank, .attitude-bank-pointer { position: absolute; inset: 0; }
-    .attitude-bank, .attitude-bank-pointer { transform: rotate(var(--attitude-roll, 0deg)); }
-    .attitude-horizon {
-      position: absolute; inset: -80%;
-      transform: translateY(calc(var(--attitude-pitch, 0) * var(--pitch-step)));
-      background: linear-gradient(#132c60 28%, #2b79ab 50%, #976142 50%, #38271f 73%);
-    }
-    .attitude-pitch-mark {
-      position: absolute; top: calc(50% - var(--mark) * var(--pitch-step)); left: 50%;
-      width: var(--length, 14px); height: 1px;
-      transform: translate(-50%, -50%); background: #edfaff;
-      box-shadow: 0 1px 1px #10202e80;
-    }
-    .attitude-pitch-mark[data-label]::after {
-      content: attr(data-label); position: absolute; left: calc(100% + 2px); top: 50%;
-      transform: translateY(-50%); color: #f0f9ff; font: 600 7px/1 ui-monospace, monospace;
-      text-shadow: 0 1px 2px #081824;
-    }
-    .attitude-face::after {
-      content: ''; position: absolute; inset: 0; border-radius: 50%;
-      box-shadow: inset 0 0 11px #05101ac2;
-    }
-    .attitude-bank-mark {
-      position: absolute; inset: 1px 50%; transform: rotate(var(--bank-angle, 0deg));
-    }
-    .attitude-bank-mark::before {
-      content: ''; position: absolute; top: 0; left: -1px; width: 2px; height: var(--length, 4px);
-      background: #d0e7ee; border-radius: 1px;
-    }
-    .attitude-bank-pointer::before {
-      content: ''; position: absolute; top: 6px; left: calc(50% - 3px);
-      border: 3px solid transparent; border-top: 0; border-bottom: 5px solid #ffcf72;
-    }
+    #navball-grid { position: absolute; inset: 0; width: 100%; height: 100%; }
     .attitude-reference {
-      position: absolute; inset: 50% auto auto 50%; width: 5px; height: 5px;
+      position: absolute; inset: 50% auto auto 50%; width: 8px; height: 8px;
       transform: translate(-50%, -50%); border: 1px solid #ffd485;
       border-radius: 50%; box-shadow: 0 0 2px #000;
     }
     .attitude-reference::before, .attitude-reference::after {
-      content: ''; position: absolute; top: 1px; width: 9px; height: 4px;
+      content: ''; position: absolute; top: 1px; width: 16px; height: 5px;
       border-top: 2px solid #ffd485; filter: drop-shadow(0 1px 1px #000);
     }
-    .attitude-reference::before { right: 9px; border-right: 2px solid #ffd485; }
-    .attitude-reference::after { left: 9px; border-left: 2px solid #ffd485; }
+    .attitude-reference::before { right: 13px; border-right: 2px solid #ffd485; }
+    .attitude-reference::after { left: 13px; border-left: 2px solid #ffd485; }
     .navball-marker {
-      position: absolute; width: 11px; height: 11px; box-sizing: border-box;
+      position: absolute; width: 16px; height: 16px; box-sizing: border-box;
       left: var(--travel-x, 50%); top: var(--travel-y, 50%);
       border: 2px solid #7dffde; border-radius: 50%; pointer-events: none;
       transform: translate(-50%, -50%); filter: drop-shadow(0 0 2px #031a1a);
@@ -478,11 +460,19 @@
     .navball-marker[data-direction="reverse"] {
       border-radius: 1px; border-style: dashed; transform: translate(-50%, -50%) rotate(45deg);
     }
-    .attitude-readouts { flex: 1; min-width: 0; }
-    .attitude-readouts .hud-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-    .attitude-readouts dd { font-size: 10px; overflow-wrap: anywhere; }
-    .navball-legend { display: flex; flex-wrap: wrap; gap: 2px 7px; margin-top: 4px; font-size: 10px; }
-    .navball-nose { color: #ffd485; }
+    .attitude-readouts {
+      position: absolute; inset: auto 11% 11%;
+      text-align: center; text-shadow: 0 1px 2px #03131a, 0 0 3px #03131a;
+      background: radial-gradient(ellipse, #071820e8 34%, transparent 76%);
+    }
+    .attitude-readouts .hud-metrics {
+      grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 0;
+    }
+    .attitude-readouts dt { font-size: clamp(7px, 5.2cqi, 9px); }
+    .attitude-readouts dd { margin: 0; font-size: clamp(7px, 5.8cqi, 10px); white-space: nowrap; }
+    .navball-legend {
+      margin-top: 2px; font-size: clamp(7px, 5cqi, 9px); line-height: 1.2;
+    }
     #navball-travel { color: #7dffde; }
     .telemetry-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 5px; text-align: right; }
     .telemetry-table th { color: var(--hud-muted); font-size: 10px; font-weight: 550; }
@@ -696,6 +686,10 @@
       #simulation-container #clock-display { top: 52px; font-size: 28px; padding: 4px 10px; letter-spacing: 2px; min-width: 0; }
       #left-info-panels { top: 96px; }
     }
+    @media (max-width: 1060px) {
+      .navball { bottom: calc(var(--hud-edge) + 48px); }
+      #simulation-container:has(#controller-menu-toggle[aria-expanded="true"]) .navball { z-index: 119; }
+    }
     @media (max-width: 900px) {
       #right-info-panels { top: 79px; }
     }
@@ -708,6 +702,7 @@
       #distance-info .hud-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
       #distance-info dd { font-size: 10px; }
       #right-bottom-panels { --bottom-panel-offset: 55px; }
+      .navball { bottom: 101px; }
     }
     canvas { display: block; }
   </style>
@@ -736,10 +731,10 @@
           <div class="file-upload-grid">
             <label class="file-upload-item">
               <span class="file-label" id="spacecraft-model-file-label">Spacecraft model</span>
-              <span class="file-type" id="spacecraft-model-file-type">STL</span>
+              <span class="file-type" id="spacecraft-model-file-type">STL / GLB</span>
               <span class="file-status" id="spacecraft-model-status">No file selected</span>
               <span class="file-browse" aria-hidden="true">Browse</span>
-              <input type="file" id="spacecraft-model-file" accept=".stl" aria-labelledby="spacecraft-model-file-label" aria-describedby="spacecraft-model-file-type spacecraft-model-status">
+              <input type="file" id="spacecraft-model-file" accept=".stl,.glb" aria-labelledby="spacecraft-model-file-label" aria-describedby="spacecraft-model-file-type spacecraft-model-status">
             </label>
             <label class="file-upload-item">
               <span class="file-label" id="docking-port-file-label">Docking port model</span>
@@ -841,49 +836,6 @@
               <span data-direction="z-" title="Thrust along spacecraft −Z">−Z</span>
             </div>
           </div>
-          <details class="navball" open>
-            <summary>Navball</summary>
-            <div class="attitude-display">
-              <div id="attitude-ball" class="attitude-ball" aria-hidden="true">
-                <div class="attitude-face">
-                  <div class="attitude-bank">
-                    <div class="attitude-horizon">
-                      <span class="attitude-pitch-mark" style="--mark: 60; --length: 20px" data-label="60"></span>
-                      <span class="attitude-pitch-mark" style="--mark: 30; --length: 20px" data-label="30"></span>
-                      <span class="attitude-pitch-mark" style="--mark: 20"></span>
-                      <span class="attitude-pitch-mark" style="--mark: 10; --length: 9px"></span>
-                      <span class="attitude-pitch-mark" style="--mark: 0; --length: 100%"></span>
-                      <span class="attitude-pitch-mark" style="--mark: -10; --length: 9px"></span>
-                      <span class="attitude-pitch-mark" style="--mark: -20"></span>
-                      <span class="attitude-pitch-mark" style="--mark: -30; --length: 20px" data-label="30"></span>
-                      <span class="attitude-pitch-mark" style="--mark: -60; --length: 20px" data-label="60"></span>
-                    </div>
-                  </div>
-                </div>
-                <span class="attitude-bank-mark" style="--bank-angle: -60deg"></span>
-                <span class="attitude-bank-mark" style="--bank-angle: -30deg"></span>
-                <span class="attitude-bank-mark" style="--bank-angle: -15deg; --length: 3px"></span>
-                <span class="attitude-bank-mark"></span>
-                <span class="attitude-bank-mark" style="--bank-angle: 15deg; --length: 3px"></span>
-                <span class="attitude-bank-mark" style="--bank-angle: 30deg"></span>
-                <span class="attitude-bank-mark" style="--bank-angle: 60deg"></span>
-                <span class="attitude-bank-pointer"></span>
-                <span class="attitude-reference"></span>
-                <span id="navball-marker" class="navball-marker" hidden></span>
-              </div>
-              <div class="attitude-readouts">
-                <dl class="hud-metrics">
-                  <div><dt>Roll</dt><dd id="roll-info">--</dd></div>
-                  <div><dt>Pitch</dt><dd id="pitch-info">--</dd></div>
-                  <div><dt>Yaw</dt><dd id="yaw-info">--</dd></div>
-                </dl>
-                <div class="navball-legend">
-                  <span class="navball-nose" title="Fixed gold spacecraft marker">Nose</span>
-                  <span id="navball-travel" title="The ring shows travel direction. The dashed diamond points opposite travel when the motion is behind the spacecraft.">Stationary</span>
-                </div>
-              </div>
-            </div>
-          </details>
           <table class="telemetry-table" aria-label="Spacecraft telemetry by axis">
             <thead><tr><th scope="col">Telemetry</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr></thead>
             <tbody>
@@ -1007,6 +959,24 @@
         <div id="hull-count">Hull Count: 0</div>
       </div>
     </div>
+    <details id="navball-panel" class="navball" open>
+      <summary>Navball <span class="navball-frame" title="The teal equator is the simulator’s world X–Z plane. +Y and −Y are its poles.">World X–Z</span></summary>
+      <div id="attitude-ball" class="attitude-ball">
+        <canvas id="navball-grid" width="336" height="336" aria-hidden="true"></canvas>
+        <span class="attitude-reference" aria-hidden="true"></span>
+        <span id="navball-marker" class="navball-marker" aria-hidden="true" hidden></span>
+        <div class="attitude-readouts">
+          <dl class="hud-metrics">
+            <div><dt>Roll</dt><dd id="roll-info">--</dd></div>
+            <div><dt>Pitch</dt><dd id="pitch-info">--</dd></div>
+            <div><dt>Yaw</dt><dd id="yaw-info">--</dd></div>
+          </dl>
+          <div class="navball-legend">
+            <span id="navball-travel" title="The ring shows travel direction. The dashed diamond points opposite travel when the motion is behind the spacecraft.">Stationary</span>
+          </div>
+        </div>
+      </div>
+    </details>
     <div id="right-bottom-panels">
       <section id="controller-panel" class="hud-card" aria-label="Autopilot">
         <header class="controller-menu-header" id="controller-menu-header">
@@ -1051,8 +1021,7 @@
   <script>
         if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        //navigator.serviceWorker.register('./sw.js', { scope: './' }) //testing
-        navigator.serviceWorker.register('/satsim/sw.js', { scope: '/satsim/' }) //deployed
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
           .then(reg => console.log('SW registered:', reg.scope))
           .catch(err => console.error('SW registration failed:', err));
       });
@@ -1067,14 +1036,15 @@
       "./CameraSystem.js": "./CameraSystem.js?v=startup-1",
       "./controller.js": "./controller.js?v=demo-replay",
       "./demoAutopilot.js": "./demoAutopilot.js?v=close-inspection",
-      "./ScreenInfo.js": "./ScreenInfo.js?v=compact-instruments",
-      "./hudUpdater.js": "./hudUpdater.js?v=navball",
+      "./ScreenInfo.js": "./ScreenInfo.js?v=world-navball",
+      "./hudUpdater.js": "./hudUpdater.js?v=world-navball",
       "./soundManager.js": "./soundManager.js?v=idle-audio",
-      "./trainingModels.js": "./trainingModels.js?v=training-example",
+      "./trainingModels.js": "./trainingModels.js?v=axis-colors",
       "./thrusterEffects.js": "./thrusterEffects.js?v=training-example",
       "./spacecraftManager.js": "./spacecraftManager.js?v=startup-1",
-      "./environmentSetup.js": "./environmentSetup.js?v=dream-chaser-shadows",
-      "./inspectionVehicle.js": "./inspectionVehicle.js?v=dream-chaser-shadows",
+      "./environmentSetup.js": "./environmentSetup.js?v=optimized-gateway",
+      "./inspectionVehicle.js": "./inspectionVehicle.js?v=lit-decals",
+      "./configLoader.js": "./configLoader.js?v=editor-roundtrip",
       "./convexHullCollision.js": "./convexHullCollision.js?v=startup-1",
       "./hullManager.js": "./hullManager.js?v=flight-demo",
       "./dockingManager.js": "./dockingManager.js?v=startup-1",
@@ -1156,13 +1126,9 @@
     fileInputs.spacecraftModel.addEventListener('change', (event) => {
       const file = event.target.files[0];
       if (file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          uploadedFiles.spacecraftModel = e.target.result;
-          statusElements.spacecraftModel.textContent = `Loaded: ${file.name}`;
-          statusElements.spacecraftModel.style.color = '#a9f2ca';
-        };
-        reader.readAsArrayBuffer(file);
+        uploadedFiles.spacecraftModel = file;
+        statusElements.spacecraftModel.textContent = `Loaded: ${file.name}`;
+        statusElements.spacecraftModel.style.color = '#a9f2ca';
       } else {
         uploadedFiles.spacecraftModel = null;
         statusElements.spacecraftModel.textContent = 'No file selected';
@@ -1378,7 +1344,7 @@
     });
     
     const launchStatus = document.getElementById('launch-status');
-    const simulationModule = './simulation.js?v=close-inspection';
+    const simulationModule = './simulation.js?v=world-navball';
     window.addEventListener('load', () => {
       if (startSimulationButton.disabled) return;
       const preload = document.createElement('link');

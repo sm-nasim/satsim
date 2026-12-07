@@ -12,70 +12,51 @@ export class ThrustersTab extends FeatureManager {
     constructor(scene, spacecraftData) {
         super(scene, spacecraftData, 'thrusters-list', 'Thruster', 'thrusters.thrusters');
         this.featureType = 'Thruster';
-        this.activeThrusters = new Set(); // Track which thrusters are active
+        this.previewKeys = new Set();
         
         // Setup keyboard listeners for thruster preview
         this.setupKeyboardListeners();
     }
     
     setupKeyboardListeners() {
-        // Listen for keyboard events to preview thrusters
-        document.addEventListener('keydown', (event) => {
-            const key = event.key.toLowerCase();
-            
-            // Only process keys if we're not in an input field
-            if (event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
-                // Check if this key corresponds to any thruster
-                this.features.forEach((thruster, index) => {
-                    // Check if the key is in the thruster's keybind array
-                    if (thruster.keybind && thruster.keybind.includes(key)) {
-                        this.activateThruster(index);
-                    }
-                });
-            }
+        const refreshPreview = () => this.visuals.forEach((_, index) => this.updatePreview(index));
+        document.addEventListener('keydown', event => {
+            if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+            this.previewKeys.add(event.key.toLowerCase());
+            refreshPreview();
         });
-        
-        document.addEventListener('keyup', (event) => {
-            const key = event.key.toLowerCase();
-            
-            // Only process keys if we're not in an input field
-            if (event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
-                // Check if this key corresponds to any thruster
-                this.features.forEach((thruster, index) => {
-                    // Check if the key is in the thruster's keybind array
-                    if (thruster.keybind && thruster.keybind.includes(key)) {
-                        this.deactivateThruster(index);
-                    }
-                });
-            }
+        document.addEventListener('keyup', event => {
+            if (this.previewKeys.delete(event.key.toLowerCase())) refreshPreview();
+        });
+        window.addEventListener('blur', () => {
+            this.previewKeys.clear();
+            refreshPreview();
         });
     }
-    
+
+    updatePreview(index) {
+        const visual = this.visuals[index];
+        const firing = this.features[index].keybind.some(key => this.previewKeys.has(key));
+        visual.material.emissive.setHex(firing ? 0xff5500 : visual.highlighted ? 0xffff00 : visual.material.userData.idleEmissive);
+    }
+
+    loadFromData(data) {
+        this.previewKeys.clear();
+        for (const thruster of data.thrusters.thrusters) {
+            if (!Array.isArray(thruster.keybind)) {
+                thruster.keybind = typeof thruster.keybind === 'string'
+                    ? thruster.keybind.split(',').map(key => key.trim().toLowerCase()).filter(Boolean)
+                    : [];
+            }
+        }
+        super.loadFromData(data);
+    }
+
     createThrusterVisual(pos, dir) {
         const group = new THREE.Group();
         const mesh = createThrusterNozzle(pos, dir);
         group.add(mesh);
         return { group, material: mesh.material, mesh };
-    }
-    
-    // Highlight a thruster visual
-    highlightThruster(index) {
-        if (index < 0 || index >= this.visuals.length) return;
-        const visual = this.visuals[index];
-        if (visual && visual.material) {
-            visual.material.emissive.setHex(0xffff00); // Bright yellow glow
-            visual.material.emissiveIntensity = 1.0;
-        }
-    }
-    
-    // Unhighlight a thruster visual
-    unhighlightThruster(index) {
-        if (index < 0 || index >= this.visuals.length) return;
-        const visual = this.visuals[index];
-        if (visual && visual.material) {
-            visual.material.emissive.setHex(visual.material.userData.idleEmissive);
-            visual.material.emissiveIntensity = 1.0;
-        }
     }
     
     // Auto-binding logic that returns an array of keys
@@ -148,26 +129,6 @@ export class ThrustersTab extends FeatureManager {
         this.updateFeaturesList();
     }
     
-    activateThruster(index) {
-        if (index < 0 || index >= this.features.length) return;
-        
-        this.activeThrusters.add(index);
-        const visual = this.visuals[index];
-        if (visual) {
-            visual.material.emissive.setHex(0xff5500); // Make it glow when active
-        }
-    }
-    
-    deactivateThruster(index) {
-        if (index < 0 || index >= this.features.length) return;
-        
-        this.activeThrusters.delete(index);
-        const visual = this.visuals[index];
-        if (visual) {
-            visual.material.emissive.setHex(visual.material.userData.idleEmissive);
-        }
-    }
-    
     createVisual(feature) {
         const pos = new THREE.Vector3(feature.position[0], feature.position[1], feature.position[2]);
         const dir = new THREE.Vector3(feature.direction[0], feature.direction[1], feature.direction[2]);
@@ -183,19 +144,16 @@ export class ThrustersTab extends FeatureManager {
             // Remove old visual
             this.scene.remove(visual.group);
             
-            // Create new visual with updated position and direction
-            const pos = new THREE.Vector3(feature.position[0], feature.position[1], feature.position[2]);
-            const dir = new THREE.Vector3(feature.direction[0], feature.direction[1], feature.direction[2]);
-            const newVisual = this.createThrusterVisual(pos, dir);
+            const newVisual = this.createVisual(feature);
+            newVisual.highlighted = visual.highlighted;
+            visual.mesh.geometry.dispose();
+            visual.material.dispose();
             
             // Replace old visual
             this.visuals[index] = newVisual;
             this.scene.add(newVisual.group);
             
-            // Maintain active state if needed
-            if (this.activeThrusters.has(index)) {
-                newVisual.material.emissive.setHex(0xff5500);
-            }
+            this.updatePreview(index);
         }
     }
     
@@ -300,12 +258,16 @@ export class ThrustersTab extends FeatureManager {
             thrusterElement.className = 'feature-item';
             thrusterElement.style.cursor = 'pointer';
             
-            // Add hover event listeners
+            const visual = this.visuals[index];
+            visual.highlighted = false;
+            this.updatePreview(index);
             thrusterElement.addEventListener('mouseenter', () => {
-                this.highlightThruster(index);
+                this.visuals[index].highlighted = true;
+                this.updatePreview(index);
             });
             thrusterElement.addEventListener('mouseleave', () => {
-                this.unhighlightThruster(index);
+                this.visuals[index].highlighted = false;
+                this.updatePreview(index);
             });
             
             // Convert keybind array to comma-separated string for display

@@ -5,6 +5,7 @@ export class ScreenInfo {
     this.cleanView = false;
     this.entries = [
       ['Flight instruments', 'flight-info-section', true, 'attitude-info-section'],
+      ['Navball', 'navball-panel'],
       ['Fuel & mass', 'fuel-info-section'],
       ['Controls', 'controls'],
       ['Thrusters', 'thruster-menu'],

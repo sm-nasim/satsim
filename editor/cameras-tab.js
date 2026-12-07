@@ -26,8 +26,6 @@ export class CamerasTab extends FeatureManager {
         const visual = this.createVisual(camera);
         this.visuals.push(visual);
         
-        // Set initial visibility based on the toggle state
-        visual.group.visible = this.visualsVisible;
         this.scene.add(visual.group);
         
         // Update spacecraft data
@@ -38,6 +36,7 @@ export class CamerasTab extends FeatureManager {
 
     createVisual(feature) {
         const group = new THREE.Group();
+        group.visible = this.visualsVisible;
 
         // Create a small box to represent the camera body
         const cameraBodyGeometry = new THREE.BoxGeometry(0.1, 0.1, 0.05);
@@ -287,7 +286,6 @@ export class CamerasTab extends FeatureManager {
             // Recreate visuals for all loaded features
             this.features.forEach(feature => {
                 const visual = this.createVisual(feature);
-                visual.group.visible = this.visualsVisible; // Respect current visibility toggle
                 this.visuals.push(visual);
                 this.scene.add(visual.group);
             });

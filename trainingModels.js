@@ -4,9 +4,9 @@ import * as THREE from 'three';
 // These labels are part of the hull finish and add no collision geometry.
 function trainingHullMaterials() {
   const faces = [
-    ['+X LEFT', '#9a3a37'], ['−X RIGHT', '#126d75'],
-    ['+Y UP', '#376648'], ['−Y DOWN', '#605746'],
-    ['+Z FORWARD', '#234e7a'], ['−Z AFT', '#475563']
+    ['+X LEFT', '#9a3a37'], ['−X RIGHT', '#6f3030'],
+    ['+Y UP', '#376648'], ['−Y DOWN', '#284b34'],
+    ['+Z FORWARD', '#234e7a'], ['−Z AFT', '#233953']
   ];
   return faces.map(([label, color]) => {
     const canvas = document.createElement('canvas');

@@ -305,6 +305,8 @@ export class AttitudeTab extends FeatureManager {
      * @param {object} spacecraftData - The main data object.
      */
     loadFromData(spacecraftData) {
+        for (const { arrow } of this.rwVisuals) this.scene.remove(arrow);
+        this.rwVisuals = [];
         console.log('DEBUG: loadFromData called - spacecraftData.cmg:', JSON.stringify(spacecraftData.cmg));
         
         // Load Reaction Wheels - direct assignment to maintain reference

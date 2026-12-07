@@ -43,7 +43,7 @@ Start the default scenario and open **Autopilot** in the lower-right corner. Sel
 
 ### Movement
 
-These are the default bindings. Axis labels follow the simulator's coordinate conventions.
+These are the default bindings. The training hull uses red for X (left and right), green for Y (up and down), and blue for Z (forward and aft). The bottom-center navball shows the spacecraft's attitude relative to the simulator world axes. Its equator is the world X–Z plane, with +Y and −Y at +90° and −90°.
 
 | Action | Positive direction | Negative direction |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Use the start-page upload fields to supply your scenario files. The interface su
 
 | File | Purpose |
 | --- | --- |
-| Spacecraft model (`.stl`) | Geometry of the spacecraft you control |
+| Spacecraft model (`.stl`, `.glb`) | Geometry of the spacecraft you control. GLB also carries materials and textures. |
 | Docking-port model (`.stl`) | Geometry of the docking structure |
 | Complete configuration (`.json`) | Spacecraft properties and component configuration |
 | Initial position and orientation (`.json`) | Starting spacecraft pose and supported docking parameters |
@@ -106,17 +106,17 @@ These boxes should overlap as the spacecraft translates and rotates. The browser
 
 Open the [editor](https://sm-nasim.github.io/satsim/editor/) to build or revise a spacecraft configuration.
 
-1. **Import the model.** Load your spacecraft STL and check its dimensions and orientation.
+1. **Import the model.** Load your spacecraft GLB or STL and check its dimensions and orientation.
 2. **Set the units.** Use metric units throughout. Convert millimeter-based CAD exports to meters with a scale factor of `0.001`; inch-based exports require `0.0254`.
 3. **Configure mass properties.** Enter the spacecraft mass, fuel, inertia, and center-of-mass information.
 4. **Add components.** Configure thrusters, cameras, lights, reaction wheels, and CMGs as needed.
-5. **Export the configuration and model.** Load the exported files together in the simulator.
+5. **Export the configuration and model.** Choose GLB to keep colors and textures or STL for geometry only. Load the exported files together in the simulator.
 
 Import a saved configuration to continue editing later. In the editor, left-drag to orbit the camera and scroll to zoom.
 
 ### Scale and Coordinate Consistency
 
-New editor exports store model scale, position, and rotation in the JSON configuration. Load that config with the original CAD STL (or the editor's new source-geometry STL export). The simulator applies the model transform and CG translation once; component positions receive the same CG translation. Keep the original CAD as the editor source when revising a design.
+New editor exports store model scale, position, and rotation in the JSON configuration. Load that config with the original CAD STL or a source model exported by the editor. The simulator applies the model transform and CG translation once. Component positions receive the same CG translation. Keep the original CAD as the editor source when revising a design.
 
 Older configurations without `editorFormatVersion: 2` retain the previous workflow and require their matching transformed, CG-shifted STL. To migrate, load the exact STL/config pair that already works in the simulator into the updated editor. Legacy import treats that STL as simulator-ready geometry, leaves component coordinates unchanged, and positions the model at +CG so relative placement matches the simulator. Old rotation and translation entries remain visible and editable. A compensating base pose preserves the imported model placement, so the old transforms are not applied twice. Export a new config and source model together for subsequent editing. Previously exported STLs with transforms baked into their vertices must not be paired with a new source-geometry config.
 

@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
-// NEW: Import STLExporter
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { ModelTab } from './model-tab.js';
-import { ThrustersTab } from './thrusters-tab.js?v=training-example';
-import { CamerasTab } from './cameras-tab.js';
-import { AttitudeTab } from './attitude-tab.js';
-import { LightsTab } from './lights-tab.js';
+import { ThrustersTab } from './thrusters-tab.js?v=editor-roundtrip';
+import { CamerasTab } from './cameras-tab.js?v=editor-roundtrip';
+import { AttitudeTab } from './attitude-tab.js?v=editor-roundtrip';
+import { LightsTab } from './lights-tab.js?v=editor-roundtrip';
 import { importEditorConfiguration, exportEditorConfiguration } from './configuration-format.js';
-import { createTrainingSpacecraft } from '../trainingModels.js?v=training-example';
+import { createTrainingSpacecraft } from '../trainingModels.js?v=axis-colors';
 
 // Global variables
 let scene, camera, renderer, controls;
@@ -545,47 +545,40 @@ function setupEventListeners() {
         showNotification('Configuration exported successfully!');
     });
     
-    // --- EXPORT MODEL (CORRECTED) ---
-    document.getElementById('export-model').addEventListener('click', () => {
+    async function exportModel(format) {
         if (!spacecraftModel) {
             showNotification('No model to export!', 'error');
             return;
         }
 
-        // Match v2 configs: output source geometry with no root transform.
-        // Nested mesh transforms remain baked by STLExporter for GLTF models.
-        const originalPosition = spacecraftModel.position.clone();
-        const originalQuaternion = spacecraftModel.quaternion.clone();
-        const originalScale = spacecraftModel.scale.clone();
-        let stlString;
+        // Export source geometry. The configuration supplies the model pose and scale.
+        const source = spacecraftModel.clone();
+        source.position.set(0, 0, 0);
+        source.quaternion.identity();
+        source.scale.set(1, 1, 1);
+        source.updateMatrixWorld(true);
         try {
-            spacecraftModel.position.set(0, 0, 0);
-            spacecraftModel.quaternion.identity();
-            spacecraftModel.scale.set(1, 1, 1);
-            spacecraftModel.updateMatrixWorld(true);
-            stlString = new STLExporter().parse(spacecraftModel);
-        } finally {
-            spacecraftModel.position.copy(originalPosition);
-            spacecraftModel.quaternion.copy(originalQuaternion);
-            spacecraftModel.scale.copy(originalScale);
-            spacecraftModel.updateMatrixWorld(true);
+            const glb = format === 'glb';
+            const data = glb
+                ? await new GLTFExporter().parseAsync(source, { binary: true })
+                : new STLExporter().parse(source, { binary: true });
+            const url = URL.createObjectURL(new Blob([data], {
+                type: glb ? 'model/gltf-binary' : 'model/stl'
+            }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `spacecraft-model.${format}`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showNotification(`Model exported as ${format.toUpperCase()}.`);
+        } catch (error) {
+            showNotification(`Could not export model. ${error.message}`, 'error');
         }
+    }
 
-        // Create a blob from the STL string
-        const blob = new Blob([stlString], { type: 'text/plain' });
-        
-        // Create a link to download the blob
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'spacecraft-model.stl';
-        link.click();
-        
-        // Clean up the object URL
-        URL.revokeObjectURL(link.href);
-        
-        showNotification('Model exported successfully!');
-    });
-    
+    document.getElementById('export-model').addEventListener('click', () => exportModel('glb'));
+    document.getElementById('export-stl').addEventListener('click', () => exportModel('stl'));
+
     // --- IMPORT ---
     document.getElementById('import-config').addEventListener('click', () => {
         const input = document.createElement('input');

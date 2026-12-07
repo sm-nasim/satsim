@@ -71,7 +71,6 @@
             font-weight: 700;
         }
         .training-example-link:hover { background: #124557; }
-        .thruster-direction-help { font-size: 13px; line-height: 1.4; }
         #thrusters-list .control-group label { flex: 0 0 110px; }
         #thrusters-list .control-group input { min-width: 0; }
         
@@ -287,7 +286,6 @@
                 <!-- Thrusters Tab Content -->
                 <div id="thrusters-tab" class="tab-content">
                     <h3>Thrusters</h3>
-                    <p class="thruster-direction-help">Force direction is where the thruster pushes the spacecraft. Exhaust leaves the wide opening in the opposite direction.</p>
                     <div class="bulk-actions">
                         <button id="autobind-all">Autobind All</button>
                         <button id="unbind-all">Unbind All</button>
@@ -399,12 +397,13 @@
                 
                 <button id="import-model">Import Model</button>
                 <!-- NEW: Export Model Button -->
-                <button id="export-model">Export Model</button>
+                <button id="export-model" title="Preserves model colors and textures">Export GLB</button>
+                <button id="export-stl" title="Exports model geometry only">Export STL</button>
                 <div id="notification"></div>
             </div>
         </div>
     </div>
 
-    <script type="module" src="main.js?v=training-example"></script>
+    <script type="module" src="main.js?v=editor-roundtrip"></script>
 </body>
 </html>

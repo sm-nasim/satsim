@@ -39,10 +39,7 @@ export class LightsTab extends FeatureManager {
         this.scene.add(visual.light);
         this.scene.add(visual.light.target);
         this.scene.add(visual.helper);
-        
-        visual.light.visible = this.lightsVisible;
-        visual.helper.visible = this.helpersVisible;
-        
+
         // Update its position and direction in the world
         this.updateSingleLightVisual(this.features.length - 1, lightConfig, visual);
 
@@ -59,15 +56,14 @@ export class LightsTab extends FeatureManager {
         const color = new THREE.Color(config.color);
         const light = new THREE.SpotLight(color, config.intensity, config.distance, config.angle, config.penumbra);
         
-        if (config.castShadow) {
-            light.castShadow = true;
-            light.shadow.mapSize.width = 1024;
-            light.shadow.mapSize.height = 1024;
-            light.shadow.camera.near = 0.5;
-            light.shadow.camera.far = config.distance || 20;
-        }
+        light.visible = this.lightsVisible;
+        light.castShadow = Boolean(config.castShadow);
+        light.shadow.mapSize.set(1024, 1024);
+        light.shadow.camera.near = 0.5;
+        light.shadow.camera.far = config.distance || 20;
         
         const helper = new THREE.SpotLightHelper(light);
+        helper.visible = this.helpersVisible;
         return { light: light, helper: helper };
     }
     
@@ -92,8 +88,6 @@ export class LightsTab extends FeatureManager {
         this.scene.add(visual.light.target);
         this.scene.add(visual.helper);
         
-        visual.light.visible = this.lightsVisible;
-        visual.helper.visible = this.helpersVisible;
         
         // Position the new light correctly in the world
         this.updateSingleLightVisual(this.features.length - 1, newFeature, visual);
@@ -111,9 +105,9 @@ export class LightsTab extends FeatureManager {
         
         const visual = this.visuals[index];
         if (visual) {
-            this.scene.remove(visual.light);
-            this.scene.remove(visual.light.target);
-            this.scene.remove(visual.helper);
+            this.scene.remove(visual.light, visual.light.target, visual.helper);
+            visual.helper.dispose();
+            visual.light.dispose();
         }
         
         this.features.splice(index, 1);
@@ -260,11 +254,11 @@ export class LightsTab extends FeatureManager {
         toggleContainer.style.borderRadius = '5px';
         toggleContainer.innerHTML = `
             <div class="control-group">
-                <label><strong>Show Lights:</strong></label>
+                <label for="lights-toggle"><strong>Show Lights:</strong></label>
                 <input type="checkbox" id="lights-toggle" ${this.lightsVisible ? 'checked' : ''}>
             </div>
             <div class="control-group">
-                <label><strong>Show Light Helpers:</strong></label>
+                <label for="light-helpers-toggle"><strong>Show Light Helpers:</strong></label>
                 <input type="checkbox" id="light-helpers-toggle" ${this.helpersVisible ? 'checked' : ''}>
             </div>
         `;
@@ -315,7 +309,7 @@ export class LightsTab extends FeatureManager {
             const eventType = input.type === 'number' ? 'input' : 'change';
             
             input.addEventListener(eventType, (e) => {
-                this.updateFeature(index, property, e.target.value);
+                this.updateFeature(index, property, input.type === 'checkbox' ? input.checked : e.target.value);
             });
         });
 
@@ -353,9 +347,8 @@ export class LightsTab extends FeatureManager {
         
         if (spacecraftData.lamps && spacecraftData.lamps.lamps) {
             this.features = spacecraftData.lamps.lamps;
-            if (this.features.length > 0) {
-                this.featureIdCounter = Math.max(...this.features.map(f => f.id || 0)) + 1;
-            }
+            const numericIds = this.features.map(feature => feature.id).filter(Number.isInteger);
+            this.featureIdCounter = Math.max(-1, ...numericIds) + 1;
             
             this.features.forEach(feature => {
                 const visual = this.createVisual(feature);
