@@ -18,6 +18,8 @@ export class ModelTab extends FeatureManager {
     }
     
     setModel(model) {
+        // Replacing the mesh keeps the current pose shared with the flight systems.
+        const modelState = this.model ? this.spacecraftData.model : this.importedModelState;
         this.model = model;
         if (model) {
             // Store the initial state of the newly loaded model
@@ -28,11 +30,7 @@ export class ModelTab extends FeatureManager {
             this.initialQuaternion.identity();
         }
         
-        // REMOVED: this.features = [];
-        // We no longer clear the features when a new model is loaded.
-        // This allows existing transformations to be applied to the new model.
-        
-        if (this.importedModelState) this.restoreModelState(this.importedModelState);
+        if (modelState) this.restoreModelState(modelState);
         this.updateSpacecraftData();
         this.updateFeaturesList();
     }

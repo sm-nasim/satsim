@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { ModelTab } from './model-tab.js';
+import { ModelTab } from './model-tab.js?v=preserve-model-pose';
 import { ThrustersTab } from './thrusters-tab.js?v=solid-cones';
 import { CamerasTab } from './cameras-tab.js?v=editor-roundtrip';
 import { AttitudeTab } from './attitude-tab.js?v=editor-roundtrip';
@@ -489,8 +489,6 @@ function setupEventListeners() {
                 applyScaleToModel();
             }
             modelTab.setModel(model);
-            // Treat an embedded pose like a loaded configuration for subsequent replacements.
-            if (pose) modelTab.loadFromData(spacecraftData);
             showNotification(`${format} model imported successfully!`);
         } catch (error) {
             showNotification(`Could not import ${format}. ${error.message}`, 'error');
