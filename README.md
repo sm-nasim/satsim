@@ -37,7 +37,7 @@ SatSim provides a 3D environment for practicing spacecraft maneuvers and explori
 
 ### Dream Chaser autopilot demo
 
-Start the default scenario and open **Autopilot** in the lower-right corner. Select **Run demo** to undock from Gateway, fly over Dream Chaser and sweep beneath its nose, then return to the original docking zone. Watch the current flight phase in Autopilot or open **Flight log** to review the maneuvers. The **Program editor** contains the demo code and accepts your own JavaScript controller.
+Start the default scenario and open **Autopilot** in the lower-right corner. Select **Run demo** to undock from Gateway, fly past Dream Chaser, and return to the original docking zone. Watch the current flight phase in Autopilot or open **Flight log** to review the maneuvers. The **Program editor** contains the demo code and accepts your own JavaScript controller.
 
 ## Flight Controls
 
@@ -117,6 +117,8 @@ Import a saved configuration to continue editing later. In the editor, left-drag
 ### Scale and Coordinate Consistency
 
 New editor exports store model scale, position, and rotation in the JSON configuration. Load that config with the original CAD STL or a source model exported by the editor. The simulator applies the model transform and CG translation once. Component positions receive the same CG translation. Keep the original CAD as the editor source when revising a design.
+
+The editor opens unscaled geometry by default. Enable **Apply unit scale** for files authored in units other than meters. SatSim GLB exports also remember the editor pose for model-only reimports. When a reimported STL matches the stock training mesh, the editor restores its built-in colors and labels. Use the matching JSON to restore the component setup and the pose of an STL export.
 
 Older configurations without `editorFormatVersion: 2` retain the previous workflow and require their matching transformed, CG-shifted STL. To migrate, load the exact STL/config pair that already works in the simulator into the updated editor. Legacy import treats that STL as simulator-ready geometry, leaves component coordinates unchanged, and positions the model at +CG so relative placement matches the simulator. Old rotation and translation entries remain visible and editable. A compensating base pose preserves the imported model placement, so the old transforms are not applied twice. Export a new config and source model together for subsequent editing. Previously exported STLs with transforms baked into their vertices must not be paired with a new source-geometry config.
 

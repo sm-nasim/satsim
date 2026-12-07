@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createThrusterNozzle } from './thrusterNozzle.js';
+import { createThrusterNozzle } from './thrusterNozzle.js?v=solid-cones';
 
 /**
  * Creates the visual representation of a single thruster.

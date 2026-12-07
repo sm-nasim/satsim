@@ -1,20 +1,11 @@
-export const DREAM_CHASER_DEMO = `// SatSim demo: Fly over Dream Chaser, sweep underneath its nose, and return to Gateway.
+export const DREAM_CHASER_DEMO = `// SatSim demo: Gateway departure, Dream Chaser flyby, and return.
 // This route uses the stock Gateway scenario and normal thruster commands.
-const arcCenter = [-15, -4, 7];
-// Keep a low profile above and below the fuselage, with extra room at the nose.
-const arcHeight = 2.45;
-const noseReach = 5.85;
-const halfTurn = Math.PI;
-const arcEntry = [arcCenter[0], arcCenter[1] + arcHeight, arcCenter[2]];
-const arcExitHeight = arcCenter[1] - arcHeight;
 const route = [
   { name: 'Clearing Gateway', point: [0, -7.6, 5.5], speed: 0.8 },
-  { name: 'Approaching Dream Chaser', point: [-9, -7.6, arcCenter[2]], speed: 1.1 },
-  { name: 'Climbing clear of Dream Chaser', point: [-9, arcEntry[1], arcCenter[2]], speed: 1.1 },
-  { name: 'Flying over Dream Chaser', point: arcEntry, speed: 1.0 },
-  { name: 'Sweeping down past Dream Chaser', point: arcEntry, speed: 0.75, verticalArc: true },
-  { name: 'Returning beneath Dream Chaser', point: [0, arcExitHeight, arcCenter[2]], speed: 1.1 },
-  { name: 'Returning to Gateway', point: [0, -7.6, 5.5], speed: 0.8 },
+  { name: 'Approaching Dream Chaser', point: [-11.5, -7.6, 10.6], speed: 1.1 },
+  { name: 'Dream Chaser flyby', point: [-18.0, -7.6, 10.6], speed: 0.65 },
+  { name: 'Turning back toward Gateway', point: [-18.0, -7.6, 5.5], speed: 0.8 },
+  { name: 'Returning to Gateway', point: [0, -7.6, 5.5], speed: 1.1 },
   { name: 'Lining up with the dock', point: [0, -4.15, 5.5], speed: 0.55 },
   { name: 'Final docking approach', point: [0, -3.0, 5.5], speed: 0.18 }
 ];
@@ -22,8 +13,6 @@ const route = [
 let leg = 0;
 let burnAxis = -1;
 let burnSign = 0;
-let previousArcAngle;
-let arcProgress = 0;
 const home = Math.SQRT1_2;
 
 function cross(a, b) {
@@ -72,37 +61,6 @@ function chooseTranslation(steering, engage) {
   return (burnSign > 0 ? ['a', 'e', 'w'] : ['d', 'q', 's'])[burnAxis];
 }
 
-function completedArc(current) {
-  const y = (current[1] - arcCenter[1]) / arcHeight;
-  const z = (current[2] - arcCenter[2]) / noseReach;
-  const angle = Math.atan2(z, y);
-  if (previousArcAngle !== undefined) {
-    // Track progress in the vertical YZ plane across the ±180° boundary.
-    arcProgress += (angle - previousArcAngle + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-  }
-  previousArcAngle = angle;
-  return arcProgress >= halfTurn;
-}
-
-function arcVelocity(current, speed) {
-  const y = (current[1] - arcCenter[1]) / arcHeight;
-  const z = (current[2] - arcCenter[2]) / noseReach;
-  const radius = Math.hypot(y, z);
-  const angle = Math.atan2(z, y);
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const radialCorrection = Math.max(-0.16, Math.min(0.16, (1 - radius) * 0.8));
-  const tangentY = -arcHeight * sin;
-  const tangentZ = noseReach * cos;
-  const tangentSpeed = Math.min(speed - 0.19 * Math.abs(sin), 0.3 + 0.65 * (halfTurn - arcProgress));
-  const tangentScale = tangentSpeed / Math.hypot(tangentY, tangentZ);
-  return [
-    (arcCenter[0] - current[0]) * 0.7,
-    arcHeight * cos * radialCorrection + tangentY * tangentScale,
-    noseReach * sin * radialCorrection + tangentZ * tangentScale
-  ];
-}
-
 function computeControl(state) {
   const { position, velocity, quaternion, gyroBody } = state;
   const current = [position.x, position.y, position.z];
@@ -111,9 +69,8 @@ function computeControl(state) {
   let error = target.point.map((value, i) => value - current[i]);
   let distance = Math.hypot(...error);
 
-  // The inspection arc stays continuous from above the vehicle to below it.
-  const legComplete = target.verticalArc ? completedArc(current) : distance < 0.14 && Math.hypot(...rates) < 0.09;
-  if (leg < route.length - 1 && legComplete) {
+  // Finish each maneuver slowly before taking the next leg.
+  if (leg < route.length - 1 && distance < 0.14 && Math.hypot(...rates) < 0.09) {
     target = route[++leg];
     burnAxis = -1;
     error = target.point.map((value, i) => value - current[i]);
@@ -122,9 +79,7 @@ function computeControl(state) {
   }
 
   const speed = Math.min(target.speed, 0.85 * distance, Math.sqrt(0.2 * distance));
-  const desiredVelocity = target.verticalArc ? arcVelocity(current, target.speed)
-    : error.map(component => distance > 0 ? speed * component / distance : 0);
-  const velocityError = rates.map((rate, i) => desiredVelocity[i] - rate);
+  const velocityError = rates.map((rate, i) => (distance > 0 ? speed * error[i] / distance : 0) - rate);
   const steering = toBody(velocityError, quaternion);
   const correction = holdDockingAttitude(quaternion, gyroBody);
   if (correction) burnAxis = -1;

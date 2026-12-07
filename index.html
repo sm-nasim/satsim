@@ -941,7 +941,7 @@
         </div>
         <div id="thruster-menu-body" style="display: none;">
           <div id="thruster-menu-list">Loading thrusters...</div>
-          <div class="thruster-menu-note">Exhaust leaves the wide end of each nozzle. Thruster activity shows the force in the opposite direction. Uncheck a thruster to disable it.</div>
+          <div class="thruster-menu-note">Cone tips point along the exhaust. Thruster activity shows force in the opposite direction. Uncheck a thruster to disable it.</div>
         </div>
       </div>
       <section id="distance-info" class="hud-card">
@@ -985,10 +985,10 @@
         <div id="controller-menu-body" hidden>
           <div class="controller-mission">
             <div class="hud-summary">
-              <strong>Dream Chaser inspection</strong>
+              <strong>Dream Chaser flyby</strong>
               <span id="controller-status" class="hud-badge" data-state="off">OFF</span>
             </div>
-            <p id="controller-phase" class="controller-phase" aria-live="polite">Fly over and under Dream Chaser, then return to Gateway.</p>
+            <p id="controller-phase" class="controller-phase" aria-live="polite">Fly past Dream Chaser and return to Gateway.</p>
             <div class="controller-row">
               <button type="button" id="controller-run-demo" disabled>Run demo ↗</button>
               <label><input type="checkbox" id="controller-enabled"> Autopilot engaged</label>
@@ -1035,12 +1035,12 @@
       "cannon-es": "https://unpkg.com/cannon-es@0.20.0/dist/cannon-es.js",
       "./CameraSystem.js": "./CameraSystem.js?v=startup-1",
       "./controller.js": "./controller.js?v=demo-replay",
-      "./demoAutopilot.js": "./demoAutopilot.js?v=close-inspection",
+      "./demoAutopilot.js": "./demoAutopilot.js?v=original-flyby",
       "./ScreenInfo.js": "./ScreenInfo.js?v=world-navball",
       "./hudUpdater.js": "./hudUpdater.js?v=world-navball",
       "./soundManager.js": "./soundManager.js?v=idle-audio",
       "./trainingModels.js": "./trainingModels.js?v=axis-colors",
-      "./thrusterEffects.js": "./thrusterEffects.js?v=training-example",
+      "./thrusterEffects.js": "./thrusterEffects.js?v=solid-cones",
       "./spacecraftManager.js": "./spacecraftManager.js?v=startup-1",
       "./environmentSetup.js": "./environmentSetup.js?v=optimized-gateway",
       "./inspectionVehicle.js": "./inspectionVehicle.js?v=lit-decals",
@@ -1344,7 +1344,7 @@
     });
     
     const launchStatus = document.getElementById('launch-status');
-    const simulationModule = './simulation.js?v=world-navball';
+    const simulationModule = './simulation.js?v=original-flyby';
     window.addEventListener('load', () => {
       if (startSimulationButton.disabled) return;
       const preload = document.createElement('link');

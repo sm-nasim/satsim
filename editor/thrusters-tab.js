@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FeatureManager } from './featureManager.js';
 import { CONTROL_COMMANDS } from '../controlBindings.js';
-import { createThrusterNozzle } from '../thrusterNozzle.js';
+import { createThrusterNozzle } from '../thrusterNozzle.js?v=solid-cones';
 
 // Auto-binding tolerances
 const TRANSLATION_ANGLE_DEGREES = 90-15;

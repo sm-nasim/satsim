@@ -4,9 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { ModelTab } from './model-tab.js';
-import { ThrustersTab } from './thrusters-tab.js?v=editor-roundtrip';
+import { ThrustersTab } from './thrusters-tab.js?v=solid-cones';
 import { CamerasTab } from './cameras-tab.js?v=editor-roundtrip';
 import { AttitudeTab } from './attitude-tab.js?v=editor-roundtrip';
 import { LightsTab } from './lights-tab.js?v=editor-roundtrip';
@@ -16,6 +15,8 @@ import { createTrainingSpacecraft } from '../trainingModels.js?v=axis-colors';
 // Global variables
 let scene, camera, renderer, controls;
 let spacecraftModel = null;
+let trainingModelTemplate;
+let trainingStlPositions;
 let cgVisualizer; // NEW: Global variable for the CG visualizer sphere
 let axisLabels = []; // Store axis labels for cleanup
 
@@ -270,7 +271,7 @@ async function loadTrainingExample() {
             thruster.autoBind ??= true;
             if (thruster.autoBind) thruster.keybind = thrustersTab.autoBindThruster(thruster);
         });
-        spacecraftModel = createTrainingSpacecraft();
+        spacecraftModel = getTrainingModelTemplate().clone();
         scene.add(spacecraftModel);
         modelTab.setModel(spacecraftModel);
         applyEditorConfiguration(data);
@@ -281,6 +282,49 @@ async function loadTrainingExample() {
     } catch (error) {
         showNotification(`Could not load the training example. ${error.message}`, 'error');
     }
+}
+
+function getTrainingModelTemplate() {
+    return trainingModelTemplate ??= createTrainingSpacecraft();
+}
+
+function createStlModel(data) {
+    const loader = new STLLoader();
+    const geometry = loader.parse(data);
+    const trainingModel = getTrainingModelTemplate();
+    if (!trainingStlPositions) {
+        trainingModel.updateMatrixWorld(true);
+        const exported = new STLExporter().parse(trainingModel, { binary: true });
+        const reference = loader.parse(exported.buffer);
+        trainingStlPositions = reference.getAttribute('position').array;
+        reference.dispose();
+    }
+
+    // STL carries no paint. Recognize the stock mesh by its ordered vertices
+    // and use the built-in appearance. Allow for floating-point export differences.
+    const positions = geometry.getAttribute('position').array;
+    const matchesTraining = positions.length === trainingStlPositions.length
+        && positions.every((value, index) => Math.abs(value - trainingStlPositions[index]) < 1e-7);
+    if (matchesTraining) {
+        geometry.dispose();
+        return trainingModel.clone();
+    }
+
+    return new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({
+        color: 0x888888, specular: 0x111111, shininess: 200
+    }));
+}
+
+function readExportedPose(model) {
+    const pose = model.userData.satSimEditorPose;
+    const finiteVector = (values, length) => Array.isArray(values)
+        && values.length === length && values.every(Number.isFinite);
+    if (finiteVector(pose?.position, 3) && finiteVector(pose.quaternion, 4)
+        && Math.hypot(...pose.quaternion) > 0
+        && finiteVector(pose.scale, 3) && pose.scale.every(value => value !== 0)) {
+        return pose;
+    }
+    return null;
 }
 
 // Setup event listeners
@@ -301,50 +345,14 @@ function setupEventListeners() {
         const file = files[0];
         const fileExtension = file.name.split('.').pop().toLowerCase();
         
-        // Check if it's an STL file
-        if (fileExtension === 'stl') {
-            // Load STL file
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                try {
-                    const loader = new STLLoader();
-                    const geometry = loader.parse(event.target.result);
-                    
-                    // Create material for the STL mesh
-                    const material = new THREE.MeshPhongMaterial({ 
-                        color: 0x888888,
-                        specular: 0x111111,
-                        shininess: 200
-                    });
-                    
-                    // Remove existing model if any
-                    if (spacecraftModel) {
-                        scene.remove(spacecraftModel);
-                    }
-                    
-                    // Create mesh and add to scene (no centering)
-                    spacecraftModel = new THREE.Mesh(geometry, material);
-                    scene.add(spacecraftModel);
-                    
-                    // Apply scale if enabled
-                    applyScaleToModel();
-                    
-                    // Update model tab with new model
-                    modelTab.setModel(spacecraftModel);
-                    
-                    // Show notification
-                    showNotification('STL model imported successfully!');
-                } catch (error) {
-                    showNotification('Error loading STL file: ' + error.message, 'error');
-                }
-            };
-            reader.readAsArrayBuffer(file);
+        if (['stl', 'glb', 'gltf'].includes(fileExtension)) {
+            importModelFile(file);
             return;
         }
-        
+
         // Check if it's a JSON file
         if (fileExtension !== 'json') {
-            showNotification('Please drop a JSON or STL file!', 'error');
+            showNotification('Please drop a JSON, STL, or GLB file.', 'error');
             return;
         }
         
@@ -424,72 +432,13 @@ function setupEventListeners() {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = '.gltf,.glb,.stl';
-        input.onchange = (event) => {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const fileExtension = file.name.split('.').pop().toLowerCase();
-                    
-                    if (fileExtension === 'stl') {
-                        // Load STL file
-                        const loader = new STLLoader();
-                        const geometry = loader.parse(e.target.result);
-                        
-                        // Create material for the STL mesh
-                        const material = new THREE.MeshPhongMaterial({ 
-                            color: 0x888888,
-                            specular: 0x111111,
-                            shininess: 200
-                        });
-                        
-                        // Remove existing model if any
-                        if (spacecraftModel) {
-                            scene.remove(spacecraftModel);
-                        }
-                        
-                        // Create mesh and add to scene (no centering)
-                        spacecraftModel = new THREE.Mesh(geometry, material);
-                        scene.add(spacecraftModel);
-                        
-                        // Apply scale if enabled
-                        applyScaleToModel();
-                        
-                        // Update model tab with new model
-                        modelTab.setModel(spacecraftModel);
-                        
-                        // Show notification
-                        showNotification('STL model imported successfully!');
-                    } else {
-                        // Load GLTF/GLB file
-                        const loader = new GLTFLoader();
-                        loader.parse(e.target.result, '', (gltf) => {
-                            // Remove existing model if any
-                            if (spacecraftModel) {
-                                scene.remove(spacecraftModel);
-                            }
-                            
-                            // Add new model (no centering)
-                            spacecraftModel = gltf.scene;
-                            scene.add(spacecraftModel);
-                            
-                            // Apply scale if enabled
-                            applyScaleToModel();
-                            
-                            // Update model tab with new model
-                            modelTab.setModel(spacecraftModel);
-                            
-                            // Show notification
-                            showNotification('GLTF/GLB model imported successfully!');
-                        });
-                    }
-                };
-                reader.readAsArrayBuffer(file);
-            }
+        input.onchange = () => {
+            const file = input.files[0];
+            if (file) importModelFile(file);
         };
         input.click();
     });
-    
+
     // NEW: Event listeners for scale controls
     const enableScaleCheckbox = document.getElementById('enable-scale');
     const modelScaleInput = document.getElementById('model-scale');
@@ -513,6 +462,41 @@ function setupEventListeners() {
     enableScaleCheckbox.addEventListener('change', applyScaleToModel);
     modelScaleInput.addEventListener('input', applyScaleToModel);
     
+    async function importModelFile(file) {
+        const stl = file.name.toLowerCase().endsWith('.stl');
+        const format = stl ? 'STL' : 'GLTF/GLB';
+        try {
+            const data = await file.arrayBuffer();
+            const model = stl
+                ? createStlModel(data)
+                : (await new GLTFLoader().parseAsync(data, '')).scene;
+
+            const firstModel = !spacecraftModel && spacecraftData.editorFormatVersion !== 2;
+            const pose = firstModel && !stl ? readExportedPose(model) : null;
+            if (spacecraftModel) scene.remove(spacecraftModel);
+            spacecraftModel = model;
+            scene.add(model);
+
+            if (pose) {
+                model.position.fromArray(pose.position);
+                model.quaternion.fromArray(pose.quaternion).normalize();
+            }
+            if (pose && !enableScaleCheckbox.checked) {
+                model.scale.fromArray(pose.scale);
+                enableScaleCheckbox.checked = pose.scale.some(value => value !== 1);
+                if (enableScaleCheckbox.checked) modelScaleInput.value = pose.scale[0];
+            } else {
+                applyScaleToModel();
+            }
+            modelTab.setModel(model);
+            // Treat an embedded pose like a loaded configuration for subsequent replacements.
+            if (pose) modelTab.loadFromData(spacecraftData);
+            showNotification(`${format} model imported successfully!`);
+        } catch (error) {
+            showNotification(`Could not import ${format}. ${error.message}`, 'error');
+        }
+    }
+
     // --- EXPORT (CORRECTED) ---
     document.getElementById('export-config').addEventListener('click', () => {
         // Update spacecraft properties from form
@@ -559,9 +543,21 @@ function setupEventListeners() {
         source.updateMatrixWorld(true);
         try {
             const glb = format === 'glb';
-            const data = glb
-                ? await new GLTFExporter().parseAsync(source, { binary: true })
-                : new STLExporter().parse(source, { binary: true });
+            let data;
+            if (glb) {
+                // The geometry stays in source coordinates for the simulator.
+                const exportScene = new THREE.Scene();
+                exportScene.userData.satSimEditorPose = {
+                    position: spacecraftModel.position.toArray(),
+                    quaternion: spacecraftModel.quaternion.toArray(),
+                    scale: spacecraftModel.scale.toArray()
+                };
+                exportScene.add(source);
+                const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+                data = await new GLTFExporter().parseAsync(exportScene, { binary: true });
+            } else {
+                data = new STLExporter().parse(source, { binary: true });
+            }
             const url = URL.createObjectURL(new Blob([data], {
                 type: glb ? 'model/gltf-binary' : 'model/stl'
             }));
