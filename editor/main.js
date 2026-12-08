@@ -9,7 +9,7 @@ import { ThrustersTab } from './thrusters-tab.js?v=solid-cones';
 import { CamerasTab } from './cameras-tab.js?v=editor-roundtrip';
 import { AttitudeTab } from './attitude-tab.js?v=editor-roundtrip';
 import { LightsTab } from './lights-tab.js?v=editor-roundtrip';
-import { importEditorConfiguration, exportEditorConfiguration } from './configuration-format.js';
+import { importEditorConfiguration, exportEditorConfiguration } from './configuration-format.js?v=legacy-component-positions';
 import { createTrainingSpacecraft } from '../trainingModels.js?v=axis-colors';
 
 // Global variables

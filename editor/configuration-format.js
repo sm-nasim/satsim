@@ -7,16 +7,21 @@ export function importEditorConfiguration(input) {
     let legacyEditorModel = input.legacyEditorModel;
     let legacyFeatureHistoryRestored = input.legacyFeatureHistoryRestored === true;
     if (input.editorFormatVersion !== 2) {
-        // The legacy simulator ignores config.model and uses the uploaded STL
-        // as-is. Component positions (including cameras) are all read as p-CG.
-        // Match that working pair: display the STL at +CG and leave every
-        // component coordinate untouched. This is the same scene translated
-        // uniformly by +CG, allowing CG to remain editable in editor space.
-        // A compensating base pose prevents replay from moving an already-baked STL.
         legacyEditorModel = data.model;
         const cg = data.spacecraftProperties.centerOfMass || { x: 0, y: 0, z: 0 };
+        const offset = { x: Number(cg.x) || 0, y: Number(cg.y) || 0, z: Number(cg.z) || 0 };
+        // The old editor baked -CG into STL vertices and subtracted it from
+        // object-form positions. Thruster arrays kept their editor coordinates
+        // because the old exporter only wrote x/y/z properties.
+        for (const component of [...data.cameras, ...data.lamps.lamps, ...data.reactionwheels.wheels]) {
+            if (component.position) {
+                component.position.x = Number(component.position.x) + offset.x;
+                component.position.y = Number(component.position.y) + offset.y;
+                component.position.z = Number(component.position.z) + offset.z;
+            }
+        }
         data.model = {
-            position: { x: cg.x || 0, y: cg.y || 0, z: cg.z || 0 },
+            position: offset,
             quaternion: { x: 0, y: 0, z: 0, w: 1 },
             scale: { x: 1, y: 1, z: 1 },
             features: JSON.parse(JSON.stringify(legacyEditorModel?.features || []))
