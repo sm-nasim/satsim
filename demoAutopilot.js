@@ -2,9 +2,11 @@ export const DREAM_CHASER_DEMO = `// SatSim demo: Gateway departure, Dream Chase
 // This route uses the stock Gateway scenario and normal thruster commands.
 const route = [
   { name: 'Clearing Gateway', point: [0, -7.6, 5.5], speed: 0.8 },
-  { name: 'Approaching Dream Chaser', point: [-11.5, -7.6, 10.6], speed: 1.1 },
-  { name: 'Dream Chaser flyby', point: [-18.0, -7.6, 10.6], speed: 0.65 },
-  { name: 'Turning back toward Gateway', point: [-18.0, -7.6, 5.5], speed: 0.8 },
+  { name: 'Clearing the I-Hab radiator', point: [4.0, -7.6, 5.5], speed: 0.8 },
+  { name: 'Approaching Dream Chaser', point: [4.0, -7.6, 17.0], speed: 1.1 },
+  { name: 'Dream Chaser flyby', point: [4.0, -4.9, 27.0], speed: 0.65 },
+  { name: 'Turning back toward Gateway', point: [-5.0, -7.6, 27.0], speed: 0.8 },
+  { name: 'Clearing I-Hab', point: [-5.0, -7.6, 5.5], speed: 1.1 },
   { name: 'Returning to Gateway', point: [0, -7.6, 5.5], speed: 1.1 },
   { name: 'Lining up with the dock', point: [0, -4.15, 5.5], speed: 0.55 },
   { name: 'Final docking approach', point: [0, -3.0, 5.5], speed: 0.18 }

@@ -56,12 +56,9 @@ export function startSimulation() {
   const ssaoEnabled = window.graphicsSettings?.ssaoEnabled === true;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x000011);
-  const skyboxLoader = new THREE.CubeTextureLoader();
-  const skybox = skyboxLoader.load([
+  scene.background = new THREE.CubeTextureLoader().load([
     'right.png', 'left.png', 'top.png', 'bottom.png', 'front.png', 'back.png'
   ]);
-  scene.background = skybox;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
@@ -94,12 +91,6 @@ export function startSimulation() {
   let stationCollisionReady = false;
   let inspectionVehicle;
   let collisionHullsVisible = false;
-  addInspectionVehicle(scene, world).then(vehicle => {
-    inspectionVehicle = vehicle;
-    renderer.shadowMap.needsUpdate = true;
-    setInspectionCollisionVisibility(vehicle, collisionHullsVisible);
-    updateDemoAvailability();
-  });
   let dockingManager;
   let missionClock;
   let soundManager;
@@ -280,7 +271,12 @@ export function startSimulation() {
   loadSpaceStation(scene, loadedStation => {
     station = loadedStation;
     renderer.shadowMap.needsUpdate = true;
-    updateDemoAvailability();
+    addInspectionVehicle(scene, world, station).then(vehicle => {
+      inspectionVehicle = vehicle;
+      renderer.shadowMap.needsUpdate = true;
+      setInspectionCollisionVisibility(vehicle, collisionHullsVisible);
+      updateDemoAvailability();
+    }).catch(error => console.error('Dream Chaser failed to load:', error));
   });
   setupLighting(scene, ssaoEnabled ? 2048 : 1024);
   addEyeChart(scene);
